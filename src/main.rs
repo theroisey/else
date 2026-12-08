@@ -25,7 +25,8 @@ fn main() -> ExitCode {
         "serve" => serve(),
         "health" => health(),
         "create-admin" => create_admin(&args[1..]),
-        "backup" | "import" => {
+        "backup" => backup(&args[1..]),
+        "import" => {
             eprintln!("not implemented");
             ExitCode::from(2)
         }
@@ -121,6 +122,25 @@ fn create_admin(args: &[String]) -> ExitCode {
     match runtime.block_on(roisey_else::cli::create_admin(&db, email, name, force)) {
         Ok(_) => {
             println!("admin created");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `else backup <dest>`
+fn backup(args: &[String]) -> ExitCode {
+    let Some(dest) = args.first() else {
+        eprintln!("usage: else backup <dest>");
+        return ExitCode::from(2);
+    };
+    let data_dir = env_or("DATA_DIR", "/data");
+    match roisey_else::backup::run(std::path::Path::new(&data_dir), std::path::Path::new(dest)) {
+        Ok(out) => {
+            println!("backup written to {}", out.display());
             ExitCode::SUCCESS
         }
         Err(e) => {
