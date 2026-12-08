@@ -352,3 +352,55 @@ async fn writes_leave_audit_rows() {
     );
     assert!(!rows[0].contains("pelin"));
 }
+
+#[tokio::test]
+async fn reenabling_never_logged_in_invitee_restores_invited() {
+    let t = test_app();
+    let (cookie, csrf, _) = login_as(&t.state, Role::Admin, None).await;
+    let (_, u) = invite(
+        &t,
+        &cookie,
+        &csrf,
+        json!({"name": "P", "email": "p@x.test", "role": "partner"}),
+    )
+    .await;
+    let id = u["id"].as_str().unwrap().to_owned();
+    for (status, want) in [("disabled", "disabled"), ("active", "invited")] {
+        let (s, b, _) = req("PATCH", &format!("/api/users/{id}"))
+            .auth(&cookie, &csrf)
+            .json(json!({"request_id": rid(), "status": status}))
+            .send(&t.router)
+            .await;
+        assert_eq!(s, 200, "{b}");
+        assert_eq!(b["status"], want);
+    }
+    // A user who already logged in comes back as active.
+    let (_, _, active_id) = login_as(&t.state, Role::Partner, None).await;
+    for (status, want) in [("disabled", "disabled"), ("active", "active")] {
+        let (_, b, _) = req("PATCH", &format!("/api/users/{active_id}"))
+            .auth(&cookie, &csrf)
+            .json(json!({"request_id": rid(), "status": status}))
+            .send(&t.router)
+            .await;
+        assert_eq!(b["status"], want);
+    }
+}
+
+#[tokio::test]
+async fn patch_without_request_id_stores_no_idempotency_row() {
+    let t = test_app();
+    let (cookie, csrf, _) = login_as(&t.state, Role::Admin, None).await;
+    let (_, _, pid) = login_as(&t.state, Role::Partner, None).await;
+    for _ in 0..3 {
+        let (s, _, _) = req("PATCH", &format!("/api/users/{pid}"))
+            .auth(&cookie, &csrf)
+            .json(json!({"name": "Renamed"}))
+            .send(&t.router)
+            .await;
+        assert_eq!(s, 200);
+    }
+    assert_eq!(
+        scalar(&t.state, "SELECT COUNT(*) FROM idempotency").await,
+        0
+    );
+}

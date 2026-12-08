@@ -4,11 +4,18 @@ use sha2::{Digest, Sha256};
 use super::DbError;
 
 /// Ordered, embedded migrations. Append new entries only; never edit a released file.
-pub const MIGRATIONS: &[(i64, &str, &str)] = &[(
-    1,
-    "0001_init.sql",
-    include_str!("../../migrations/0001_init.sql"),
-)];
+pub const MIGRATIONS: &[(i64, &str, &str)] = &[
+    (
+        1,
+        "0001_init.sql",
+        include_str!("../../migrations/0001_init.sql"),
+    ),
+    (
+        2,
+        "0002_user_activated_at.sql",
+        include_str!("../../migrations/0002_user_activated_at.sql"),
+    ),
+];
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)

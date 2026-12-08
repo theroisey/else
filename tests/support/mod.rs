@@ -53,6 +53,14 @@ pub fn test_app() -> TestApp {
 }
 
 pub fn test_app_with(extra: Router<AppState>) -> TestApp {
+    let mailer = Arc::new(MemoryMailer::default());
+    let mut t = test_app_with_mailer(extra, mailer.clone());
+    t.mailer = mailer;
+    t
+}
+
+/// Test app with a custom mailer (`TestApp::mailer` is then an unused MemoryMailer).
+pub fn test_app_with_mailer(extra: Router<AppState>, custom: Arc<dyn Mailer>) -> TestApp {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path().to_str().unwrap().to_owned();
     let config = Config::from_lookup(|k| match k {
@@ -66,7 +74,7 @@ pub fn test_app_with(extra: Router<AppState>) -> TestApp {
     .unwrap();
     let db = Db::open(&dir.path().join("else.db")).unwrap();
     let mailer = Arc::new(MemoryMailer::default());
-    let state = AppState::new(db, config, mailer.clone());
+    let state = AppState::new(db, config, custom);
     TestApp {
         router: router_with(state.clone(), extra),
         state,
@@ -88,8 +96,15 @@ pub async fn login_as(
         .write(move |tx| {
             let id = uuid::Uuid::new_v4().to_string();
             tx.execute(
-                "INSERT INTO users(id, email, name, role, client_id, status) VALUES (?1, ?2, ?3, ?4, ?5, 'active')",
-                rusqlite::params![id, format!("{id}@x.test"), format!("User {}", &id[..4]), role.as_str(), client_id],
+                "INSERT INTO users(id, email, name, role, client_id, status, activated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 'active', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+                rusqlite::params![
+                    id,
+                    format!("{id}@x.test"),
+                    format!("User {}", &id[..4]),
+                    role.as_str(),
+                    client_id
+                ],
             )?;
             let (token, csrf) = session::create(tx, &id)?;
             Ok::<_, DbError>((format!("{}={token}", session::COOKIE), csrf, id))
@@ -131,7 +146,8 @@ pub async fn insert_user(
         .write(move |tx| {
             let id = uuid::Uuid::new_v4().to_string();
             tx.execute(
-                "INSERT INTO users(id, email, name, role, client_id, status) VALUES (?1, ?2, 'Test User', ?3, ?4, ?5)",
+                "INSERT INTO users(id, email, name, role, client_id, status, activated_at)
+                 VALUES (?1, ?2, 'Test User', ?3, ?4, ?5, CASE WHEN ?5 = 'invited' THEN NULL ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END)",
                 rusqlite::params![id, email, role.as_str(), client_id, status],
             )?;
             Ok::<_, DbError>(id)

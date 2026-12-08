@@ -15,6 +15,51 @@ pub struct AppState {
     pub db: Db,
     pub config: Arc<Config>,
     pub mailer: Arc<dyn Mailer>,
+    pub mail_health: Arc<MailHealth>,
+}
+
+/// Login-code delivery health: consecutive failures and sends still in flight.
+#[derive(Default)]
+pub struct MailHealth {
+    failures: std::sync::atomic::AtomicU32,
+    in_flight: std::sync::atomic::AtomicUsize,
+}
+
+impl MailHealth {
+    pub fn consecutive_failures(&self) -> u32 {
+        self.failures.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    pub fn in_flight(&self) -> usize {
+        self.in_flight.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    pub fn started(&self) {
+        self.in_flight
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    /// Records the outcome. Three or more failures in a row log at `error` level,
+    /// so an SMTP outage is visible even though users always see "code sent".
+    pub fn finished(&self, error: Option<String>) {
+        use std::sync::atomic::Ordering::Relaxed;
+        match error {
+            None => self.failures.store(0, Relaxed),
+            Some(e) => {
+                let n = self.failures.fetch_add(1, Relaxed) + 1;
+                if n >= 3 {
+                    tracing::error!(consecutive_failures = n, error = %e, "login code delivery is failing");
+                } else {
+                    tracing::warn!(error = %e, "login code delivery failed");
+                }
+            }
+        }
+        self.in_flight.fetch_sub(1, Relaxed);
+    }
+    /// Waits up to `limit` for pending sends (used on shutdown).
+    pub async fn drain(&self, limit: std::time::Duration) {
+        let deadline = tokio::time::Instant::now() + limit;
+        while self.in_flight() > 0 && tokio::time::Instant::now() < deadline {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
 }
 
 impl AppState {
@@ -23,6 +68,7 @@ impl AppState {
             db,
             config: Arc::new(config),
             mailer,
+            mail_health: Arc::default(),
         }
     }
 }
@@ -30,6 +76,10 @@ impl AppState {
 /// API routes (added by later tasks).
 fn api() -> Router<AppState> {
     Router::new()
+        .route(
+            "/api/{*rest}",
+            axum::routing::any(|| async { crate::error::ApiError::NotFound }),
+        )
         .merge(crate::routes::auth::routes())
         .merge(crate::routes::me::routes())
         .merge(crate::routes::users::routes())

@@ -54,7 +54,7 @@ async fn fresh_db_applies_all_migrations() {
         })
         .await
         .unwrap();
-    assert_eq!(versions, vec![1]);
+    assert_eq!(versions, vec![1, 2]);
     assert_eq!(journal, "wal");
     assert_eq!(fk, 1);
     assert_eq!(sync, 2);
@@ -73,7 +73,7 @@ async fn reopen_does_not_reapply() {
         })
         .await
         .unwrap();
-    assert_eq!(n, 1);
+    assert_eq!(n, 2);
 }
 
 #[tokio::test]
@@ -240,4 +240,55 @@ async fn database_newer_than_binary_is_refused() {
         err.to_string().contains("database_newer_than_binary"),
         "{err}"
     );
+}
+
+#[tokio::test]
+async fn busy_reader_does_not_block_other_reads() {
+    let (_dir, path) = temp_db_path();
+    let db = Db::open(&path).unwrap();
+    let slow = {
+        let db = db.clone();
+        tokio::spawn(async move {
+            db.read(|_c| {
+                std::thread::sleep(std::time::Duration::from_millis(800));
+                Ok::<_, DbError>(())
+            })
+            .await
+        })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let start = std::time::Instant::now();
+    // More quick reads than there are readers: round-robin alone would land on the busy one.
+    for _ in 0..8 {
+        db.read(|c| Ok::<_, DbError>(c.query_row("SELECT 1", [], |r| r.get::<_, i64>(0))?))
+            .await
+            .unwrap();
+    }
+    assert!(
+        start.elapsed() < std::time::Duration::from_millis(400),
+        "{:?}",
+        start.elapsed()
+    );
+    slow.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn email_lookup_uses_the_nocase_index() {
+    let (_dir, path) = temp_db_path();
+    let db = Db::open(&path).unwrap();
+    let plan: String = db
+        .read(|c| {
+            let sql = format!(
+                "EXPLAIN QUERY PLAN {}",
+                roisey_else::auth::otp::USER_BY_EMAIL_SQL
+            );
+            let mut st = c.prepare(&sql)?;
+            let rows = st
+                .query_map(["a@x.test"], |r| r.get::<_, String>(3))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok::<_, DbError>(rows.join(" | "))
+        })
+        .await
+        .unwrap();
+    assert!(plan.contains("INDEX users_email"), "{plan}");
 }
