@@ -23,6 +23,9 @@ const PER_IP_PER_HOUR: i64 = 30;
 /// failed for it can no longer verify; IPs with no failures still can.
 const FAILURES_PER_EMAIL_PER_DAY: i64 = 50;
 
+/// Looks up a user who may receive a code.
+pub const USER_BY_EMAIL_SQL: &str = "SELECT id, locale FROM users WHERE email = ?1 COLLATE NOCASE AND status IN ('invited', 'active')";
+
 /// Lowercased, trimmed email.
 pub fn normalize(email: &str) -> String {
     email.trim().to_lowercase()
@@ -82,6 +85,11 @@ fn count(tx: &Transaction, sql: &str, args: &[&dyn rusqlite::ToSql]) -> Result<i
 pub fn request(tx: &Transaction, email: &str, ip: &str) -> Result<Option<Delivery>, DbError> {
     let email = normalize(email);
     let now = now();
+    // Older than the 24 h failure window: no longer needed by any limit.
+    tx.execute(
+        "DELETE FROM otp_challenges WHERE created_at < ?1",
+        [fmt_ts(now - Duration::days(2))],
+    )?;
     let hour_ago = fmt_ts(now - Duration::hours(1));
     let cooldown = fmt_ts(now - Duration::seconds(COOLDOWN_SECS));
 
@@ -100,11 +108,7 @@ pub fn request(tx: &Transaction, email: &str, ip: &str) -> Result<Option<Deliver
     }
 
     let user: Option<(String, String)> = tx
-        .query_row(
-            "SELECT id, locale FROM users WHERE email = ?1 AND status IN ('invited', 'active')",
-            [&email],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
+        .query_row(USER_BY_EMAIL_SQL, [&email], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
 
     let code = format!("{:06}", OsRng.unwrap_err().random_range(0..1_000_000u32));
@@ -201,9 +205,14 @@ pub fn verify(
         "UPDATE otp_challenges SET consumed_at = ?1 WHERE id = ?2",
         params![ts, id],
     )?;
-    tx.execute(
-        "UPDATE users SET status = 'active' WHERE id = ?1 AND status = 'invited'",
-        [&uid],
+    let activated = tx.execute(
+        "UPDATE users SET status = 'active', activated_at = COALESCE(activated_at, ?2)
+         WHERE id = ?1 AND status = 'invited'",
+        params![uid, ts],
     )?;
+    if activated > 0 {
+        crate::audit::record_user(tx, &uid, "user.activated", "user", &uid)?;
+    }
+    crate::audit::record_user(tx, &uid, "auth.login", "user", &uid)?;
     session::create(tx, &uid).map(Some)
 }

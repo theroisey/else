@@ -6,6 +6,21 @@ use rusqlite::{Transaction, params};
 use crate::auth::Actor;
 use crate::db::DbError;
 
+/// Audit row for an action without an `Actor` yet (sign-in).
+pub fn record_user(
+    tx: &Transaction,
+    user_id: &str,
+    action: &'static str,
+    entity: &'static str,
+    entity_id: &str,
+) -> Result<(), DbError> {
+    tx.execute(
+        "INSERT INTO audit(actor_id, action, entity, entity_id) VALUES (?1, ?2, ?3, ?4)",
+        params![user_id, action, entity, entity_id],
+    )?;
+    Ok(())
+}
+
 pub fn record(
     tx: &Transaction,
     actor: &Actor,

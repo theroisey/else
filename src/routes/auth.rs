@@ -62,10 +62,11 @@ async fn request_code(
     // emails answer in the same time.
     if let Some(d) = delivery {
         let mailer = state.mailer.clone();
+        let health = state.mail_health.clone();
+        health.started();
         tokio::spawn(async move {
-            if let Err(e) = mailer.send_code(&d.to, &d.code, &d.locale).await {
-                tracing::warn!(error = %e, "login code delivery failed");
-            }
+            let result = mailer.send_code(&d.to, &d.code, &d.locale).await;
+            health.finished(result.as_ref().err().map(|e| e.to_string()));
         });
     }
     Ok(Json(json!({})))
@@ -105,11 +106,12 @@ async fn verify(
 
 /// Allowed in view-as mode too: leaving the app must always work.
 async fn logout(State(state): State<AppState>, w: ViewAsExit) -> Result<Response, ApiError> {
-    let sid = w.actor().session_id.clone();
+    let actor = w.actor().clone();
     state
         .db
         .write(move |tx| {
-            tx.execute("DELETE FROM sessions WHERE id = ?1", [&sid])?;
+            tx.execute("DELETE FROM sessions WHERE id = ?1", [&actor.session_id])?;
+            crate::audit::record(tx, &actor, "auth.logout", "user", &actor.user_id)?;
             Ok::<_, DbError>(())
         })
         .await?;

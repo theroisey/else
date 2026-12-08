@@ -60,3 +60,14 @@ async fn dev_log_mailer_writes_code_file_only_when_configured() {
         .unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "123456");
 }
+
+#[tokio::test]
+async fn unknown_api_path_is_json_404() {
+    let t = test_app();
+    std::fs::write(t.dir.path().join("index.html"), "<!doctype html>").unwrap();
+    for method in ["GET", "POST"] {
+        let (status, body, _) = req(method, "/api/does-not-exist").send(&t.router).await;
+        assert_eq!(status, 404, "{method}");
+        assert_eq!(body, serde_json::json!({"error": "not_found"}), "{method}");
+    }
+}

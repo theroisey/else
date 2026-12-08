@@ -202,11 +202,11 @@ async fn update(
     if body.status == Some(StatusIn::Disabled) && id == actor.user_id {
         return Err(ApiError::Invalid("cannot_disable_self"));
     }
-    let request_id = body.request_id.unwrap_or_else(Uuid::new_v4);
+    let request_id = body.request_id;
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, request_id, |tx| {
+            let apply = |tx: &rusqlite::Transaction| {
                 let current: Option<String> = tx
                     .query_row("SELECT status FROM users WHERE id = ?1", [&id], |r| {
                         r.get(0)
@@ -230,14 +230,25 @@ async fn update(
                         action = "user.disabled";
                     }
                     Some(StatusIn::Active) if current == "disabled" => {
-                        tx.execute("UPDATE users SET status = 'active' WHERE id = ?1", [&id])
-                            .map_err(DbError::from)?;
+                        // Back to 'invited' unless the user has ever signed in.
+                        tx.execute(
+                            "UPDATE users SET status = CASE WHEN activated_at IS NULL
+                                THEN 'invited' ELSE 'active' END WHERE id = ?1",
+                            [&id],
+                        )
+                        .map_err(DbError::from)?;
                     }
                     _ => {}
                 }
                 audit::record(tx, &actor, action, "user", &id)?;
                 load_user(tx, &id)?.ok_or(ApiError::Internal)
-            })
+            };
+            // A plain update is naturally idempotent; store a response only when the
+            // client sent a request_id.
+            match request_id {
+                Some(rid) => idempotency::run(tx, &actor.user_id, rid, apply),
+                None => apply(tx),
+            }
         })
         .await?;
     Ok(Json(out))

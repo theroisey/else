@@ -33,6 +33,7 @@ export const tr = {
   "settings.system": "Cihaza göre",
   "settings.session": "Oturum",
   "settings.logout": "Çıkış yap",
+  "settings.saveFailed": "Kaydedilemedi. Lütfen tekrar deneyin.",
 } as const;
 
 export type Key = keyof typeof tr;

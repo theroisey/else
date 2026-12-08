@@ -89,3 +89,19 @@ fn smtp_requires_from_when_host_is_set() {
     assert_eq!(smtp.tls, SmtpTls::Tls);
     assert!(smtp.username.is_none());
 }
+
+#[test]
+fn public_origin_is_normalized_to_what_browsers_send() {
+    for (given, want) in [
+        ("https://Else.Example.COM", "https://else.example.com"),
+        ("HTTPS://else.example.com:443", "https://else.example.com"),
+        ("http://localhost:80", "http://localhost"),
+        ("http://127.0.0.1:8080", "http://127.0.0.1:8080"),
+    ] {
+        assert_eq!(
+            cfg(&[("PUBLIC_ORIGIN", given)]).unwrap().public_origin,
+            want,
+            "{given}"
+        );
+    }
+}

@@ -4,21 +4,34 @@ import { useNavigate } from "react-router";
 import { api, setCsrf, type Me, type Theme } from "../api/client";
 import { t } from "../i18n";
 import { applyTheme } from "../theme";
+import { useToast } from "../ui/Toast";
+import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 
 /** Settings: appearance (theme) and sign-out. Profile and notifications arrive in Plan 5. */
 export function Settings({ me }: { me: Me }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const readOnly = !!me.view_as;
+  const toast = useToast();
   const [theme, setLocalTheme] = useState<Theme>(me.theme);
-  const setTheme = async (theme: Theme) => {
-    setLocalTheme(theme);
-    applyTheme(theme);
-    const next = await api<Me>("PATCH", "/api/me", { theme });
-    qc.setQueryData(["me"], next);
+  const setTheme = async (next: Theme) => {
+    const previous = theme;
+    setLocalTheme(next);
+    applyTheme(next);
+    try {
+      qc.setQueryData(["me"], await api<Me>("PATCH", "/api/me", { theme: next }));
+    } catch {
+      setLocalTheme(previous);
+      applyTheme(previous);
+      toast(t("settings.saveFailed"), faTriangleExclamation);
+    }
   };
   const logout = async () => {
-    await api("POST", "/api/auth/logout");
+    try {
+      await api("POST", "/api/auth/logout");
+    } catch {
+      // An expired session is already signed out on the server; finish locally.
+    }
     setCsrf(null);
     qc.setQueryData(["me"], null);
     navigate("/login", { replace: true });

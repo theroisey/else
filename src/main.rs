@@ -77,6 +77,7 @@ fn serve() -> ExitCode {
     runtime.block_on(async {
         let addr = config.http_address;
         let state = AppState::new(db, config, mailer);
+        let mail_health = state.mail_health.clone();
         let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");
         tracing::info!(%addr, "listening");
         axum::serve(
@@ -88,6 +89,7 @@ fn serve() -> ExitCode {
         })
         .await
         .expect("server");
+        mail_health.drain(Duration::from_secs(10)).await;
     });
     ExitCode::SUCCESS
 }

@@ -133,8 +133,17 @@ impl Db {
     {
         let inner = self.inner.clone();
         tokio::task::spawn_blocking(move || {
-            let i = inner.next.fetch_add(1, Ordering::Relaxed) % inner.readers.len();
-            let conn = inner.readers[i].lock().unwrap_or_else(|p| p.into_inner());
+            let n = inner.readers.len();
+            let start = inner.next.fetch_add(1, Ordering::Relaxed) % n;
+            // Prefer any idle reader; block on the round-robin one only when all are busy.
+            for k in 0..n {
+                if let Ok(conn) = inner.readers[(start + k) % n].try_lock() {
+                    return f(&conn);
+                }
+            }
+            let conn = inner.readers[start]
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
             f(&conn)
         })
         .await

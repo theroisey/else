@@ -390,3 +390,128 @@ fn ipv6_rate_key_uses_the_slash_64() {
     assert_eq!(rate_key("2001:db8:1:2:bbbb::9"), "2001:db8:1:2::/64");
     assert_eq!(rate_key("203.0.113.9"), "203.0.113.9");
 }
+
+async fn audit_actions(t: &TestApp) -> Vec<String> {
+    t.state
+        .db
+        .read(|c| {
+            let mut st = c.prepare("SELECT action || '|' || COALESCE(actor_id, '') || '|' || entity_id FROM audit ORDER BY id")?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+            Ok::<_, roisey_else::db::DbError>(v)
+        })
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn login_logout_and_activation_are_audited() {
+    let t = app();
+    let id = insert_user(&t.state, "new@x.test", Role::Partner, None, "invited").await;
+    request_code(&t, "new@x.test").await;
+    let code = t.mailer.wait_for(1).await[0].1.clone();
+    let (s, body, cookie) = verify(&t, "new@x.test", &code).await;
+    assert_eq!(s, 200);
+    let csrf = body["csrf"].as_str().unwrap().to_owned();
+    let (s, _, _) = req("POST", "/api/auth/logout")
+        .auth(&cookie.unwrap(), &csrf)
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200);
+    assert_eq!(
+        audit_actions(&t).await,
+        vec![
+            format!("user.activated|{id}|{id}"),
+            format!("auth.login|{id}|{id}"),
+            format!("auth.logout|{id}|{id}"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn stale_auth_rows_are_pruned() {
+    let t = app();
+    insert_user(&t.state, "a@x.test", Role::Admin, None, "active").await;
+    let old_user = insert_user(&t.state, "old@x.test", Role::Admin, None, "active").await;
+    exec(
+        &t.state,
+        "INSERT INTO otp_challenges(id, email, code_hash, ip, expires_at, created_at)
+            VALUES ('old', 'x@x.test', 'h', 'unknown', '2000-01-01T00:00:00Z', '2000-01-01T00:00:00Z');
+         INSERT INTO idempotency(request_id, user_id, response, created_at)
+            VALUES ('old', 'u', '{}', '2000-01-01T00:00:00Z');",
+    )
+    .await;
+    t.state
+        .db
+        .write(move |tx| {
+            tx.execute(
+                "INSERT INTO sessions(id, user_id, token_hash, csrf, expires_at) VALUES ('old', ?1, 'h', 'c', '2000-01-01T00:00:00Z')",
+                [&old_user],
+            )?;
+            Ok::<_, roisey_else::db::DbError>(())
+        })
+        .await
+        .unwrap();
+    request_code(&t, "a@x.test").await;
+    let code = t.mailer.wait_for(1).await[0].1.clone();
+    assert_eq!(verify(&t, "a@x.test", &code).await.0, 200);
+    assert_eq!(
+        scalar(
+            &t.state,
+            "SELECT COUNT(*) FROM otp_challenges WHERE id = 'old'"
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        scalar(&t.state, "SELECT COUNT(*) FROM sessions WHERE id = 'old'").await,
+        0
+    );
+    assert_eq!(
+        scalar(
+            &t.state,
+            "SELECT COUNT(*) FROM idempotency WHERE request_id = 'old'"
+        )
+        .await,
+        0
+    );
+}
+
+struct FailingMailer;
+
+impl roisey_else::auth::mailer::Mailer for FailingMailer {
+    fn send_code<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: &'a str,
+    ) -> roisey_else::auth::mailer::MailFuture<'a> {
+        Box::pin(async { Err(roisey_else::auth::mailer::MailError("relay down".into())) })
+    }
+}
+
+#[tokio::test]
+async fn consecutive_send_failures_are_counted() {
+    let t = test_app_with_mailer(Router::new(), std::sync::Arc::new(FailingMailer));
+    for i in 0..3 {
+        insert_user(
+            &t.state,
+            &format!("u{i}@x.test"),
+            Role::Admin,
+            None,
+            "active",
+        )
+        .await;
+        assert_eq!(
+            request_code(&t, &format!("u{i}@x.test")).await,
+            (200, json!({}))
+        );
+    }
+    for _ in 0..100 {
+        if t.state.mail_health.consecutive_failures() == 3 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    assert_eq!(t.state.mail_health.consecutive_failures(), 3);
+    assert_eq!(t.state.mail_health.in_flight(), 0);
+}

@@ -73,6 +73,18 @@ fn flag(v: Option<&str>, key: &str) -> Result<bool, ConfigError> {
     }
 }
 
+/// Lowercases scheme and host and drops the default port, matching the
+/// `Origin` header browsers send.
+fn normalize_origin(s: &str) -> String {
+    let lower = s.to_ascii_lowercase();
+    for (scheme, port) in [("https://", ":443"), ("http://", ":80")] {
+        if let Some(host) = lower.strip_prefix(scheme) {
+            return format!("{scheme}{}", host.strip_suffix(port).unwrap_or(host));
+        }
+    }
+    lower
+}
+
 fn valid_origin(s: &str) -> bool {
     let rest = s
         .strip_prefix("https://")
@@ -108,6 +120,7 @@ impl Config {
 
         let public_origin =
             get("PUBLIC_ORIGIN").ok_or_else(|| bad("PUBLIC_ORIGIN", "is required"))?;
+        let public_origin = normalize_origin(&public_origin);
         if !valid_origin(&public_origin) {
             return Err(bad(
                 "PUBLIC_ORIGIN",

@@ -4,10 +4,11 @@ Read `docs/superpowers/specs/2026-12-08-else-rewrite-design.md` before changing 
 The spec is binding; plans in `docs/superpowers/plans/` argue from it.
 
 ## Workflow
-- Work on `main` only. No feature branches unless the owner asks.
-- Every push needs explicit owner approval.
+- Every change starts as a GitHub issue, is built on a branch, and lands through a pull
+  request that references the issue (`Fixes #N`). Never commit directly to `main`.
+- Only the owner merges pull requests. Pushing a branch or opening a PR needs the owner's go-ahead.
 - Before every commit run: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
-  and `cd web && npm run typecheck && npm test`.
+  and `cd web && npm run typecheck && npm test` (CI also runs the Playwright browser tests).
 - Write the failing test first (TDD).
 
 ## Release

@@ -49,6 +49,11 @@ pub fn create(tx: &Transaction, user_id: &str) -> Result<(String, String), DbErr
     let token = random_token();
     let csrf = random_token();
     let now = now();
+    tx.execute("DELETE FROM sessions WHERE expires_at < ?1", [fmt_ts(now)])?;
+    tx.execute(
+        "DELETE FROM idempotency WHERE created_at < ?1",
+        [fmt_ts(now - Duration::days(7))],
+    )?;
     tx.execute(
         "INSERT INTO sessions(id, user_id, token_hash, csrf, expires_at, last_seen_at, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
