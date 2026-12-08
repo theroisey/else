@@ -27,7 +27,10 @@ impl AppState {
 
 /// API routes (added by later tasks).
 fn api() -> Router<AppState> {
-    Router::new().merge(crate::routes::auth::routes())
+    Router::new()
+        .merge(crate::routes::auth::routes())
+        .merge(crate::routes::me::routes())
+        .merge(crate::routes::users::routes())
 }
 
 /// Builds the HTTP router: health, API and the SPA fallback.
