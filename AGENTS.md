@@ -12,9 +12,8 @@ The spec is binding; plans in `docs/superpowers/plans/` argue from it.
 - Write the failing test first (TDD).
 
 ## Release
-- CI publishes only `ghcr.io/theroisey/else:next-<sha>`.
-- Never publish, push or reference a floating `latest` tag until the owner approves cutover.
-- `docker-compose.yml` requires `ELSE_TAG`; never give it a default.
+- CI publishes `ghcr.io/theroisey/else:latest` on every push to `main` (owner decision,
+  2026-12-09). Pull requests only build and smoke-test the image.
 
 ## Money (spec §6.1)
 - Amounts are `INTEGER` minor units. No floats anywhere in money paths.

@@ -1,8 +1,7 @@
-# Production stack. The image tag must be set explicitly, e.g.
-#   ELSE_TAG=next-<sha> docker compose up -d
+# Production stack: docker compose pull && docker compose up -d
 services:
   else:
-    image: ghcr.io/theroisey/else:${ELSE_TAG:?set ELSE_TAG}
+    image: ghcr.io/theroisey/else:${ELSE_TAG:-latest}
     restart: unless-stopped
     read_only: true
     tmpfs:

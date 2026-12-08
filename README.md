@@ -8,11 +8,11 @@ state in SQLite under `/data`.
 
 ## Run with Docker Compose
 
-The image tag is never implicit. CI publishes `ghcr.io/theroisey/else:next-<commit-sha>`.
+CI publishes `ghcr.io/theroisey/else:latest` on every push to `main`.
 
 ```sh
-export ELSE_TAG=next-<commit-sha>
 export PUBLIC_ORIGIN=https://else.example.com
+docker compose pull
 docker compose up -d
 ```
 
@@ -22,7 +22,7 @@ The app listens on `127.0.0.1:${APP_PORT:-8080}`. Put a TLS reverse proxy in fro
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ELSE_TAG` | — (required) | Image tag to run, e.g. `next-<sha>` |
+| `ELSE_TAG` | `latest` | Image tag to run |
 | `PUBLIC_ORIGIN` | — (required) | Public URL; must match the browser `Origin` exactly |
 | `COOKIE_SECURE` | `true` | Set `false` only for local HTTP testing |
 | `APP_TIMEZONE` | `Europe/Istanbul` | Time zone for dates and reminders |
