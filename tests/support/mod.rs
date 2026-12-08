@@ -111,6 +111,79 @@ pub async fn insert_client(state: &AppState, id: &str, name: &str) {
         .unwrap();
 }
 
+/// Inserts a user with the given status and returns its id.
+pub async fn insert_user(
+    state: &AppState,
+    email: &str,
+    role: Role,
+    client_id: Option<&str>,
+    status: &str,
+) -> String {
+    let (email, client_id, status) = (
+        email.to_owned(),
+        client_id.map(str::to_owned),
+        status.to_owned(),
+    );
+    state
+        .db
+        .write(move |tx| {
+            let id = uuid::Uuid::new_v4().to_string();
+            tx.execute(
+                "INSERT INTO users(id, email, name, role, client_id, status) VALUES (?1, ?2, 'Test User', ?3, ?4, ?5)",
+                rusqlite::params![id, email, role.as_str(), client_id, status],
+            )?;
+            Ok::<_, DbError>(id)
+        })
+        .await
+        .unwrap()
+}
+
+/// Runs a scalar SQL query (test inspection only).
+pub async fn scalar(state: &AppState, sql: &'static str) -> i64 {
+    state
+        .db
+        .read(move |c| Ok::<_, DbError>(c.query_row(sql, [], |r| r.get(0))?))
+        .await
+        .unwrap()
+}
+
+/// Runs a SQL statement on the writer (test setup only).
+pub async fn exec(state: &AppState, sql: &'static str) {
+    state
+        .db
+        .write(move |tx| Ok::<_, DbError>(tx.execute_batch(sql)?))
+        .await
+        .unwrap();
+}
+
+impl MemoryMailer {
+    /// Waits until at least `n` mails were recorded (mail is sent off the request path).
+    pub async fn wait_for(&self, n: usize) -> Vec<(String, String)> {
+        for _ in 0..200 {
+            if self.sent.lock().unwrap().len() >= n {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        self.sent.lock().unwrap().clone()
+    }
+    /// Lets background send tasks run, then returns what was recorded.
+    pub async fn settle(&self) -> Vec<(String, String)> {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        self.sent.lock().unwrap().clone()
+    }
+}
+
+/// `Set-Cookie` value for `else_session` as a `Cookie` header value (`name=token`).
+pub fn session_cookie(res: &Response<()>) -> Option<String> {
+    res.headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find(|v| v.starts_with("else_session="))
+        .map(|v| v.split(';').next().unwrap().to_owned())
+}
+
 pub struct Req {
     method: &'static str,
     uri: String,

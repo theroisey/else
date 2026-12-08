@@ -31,7 +31,10 @@ The app listens on `127.0.0.1:${APP_PORT:-8080}`. Put a TLS reverse proxy in fro
 | `SMTP_PORT` | `587` | SMTP port |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | — | SMTP credentials |
 | `SMTP_FROM` | — | Sender address for login codes |
-| `SMTP_TLS` | `starttls` | `starttls`, `tls` or `none` |
+| `SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `none` |
+| `SMTP_PASSWORD_FILE` | — | Read the SMTP password from this file instead |
+| `TRUST_PROXY` | `false` | Use the last `X-Forwarded-For` entry as client IP (set behind your reverse proxy) |
+| `ELSE_DEV` | — | `1` allows running without SMTP for local development only |
 | `DATA_DIR` | `/data` | Database and uploaded files |
 | `WEB_DIR` | `/app/web` | Built web app |
 | `HTTP_ADDRESS` | `0.0.0.0:8080` | Listen address inside the container |

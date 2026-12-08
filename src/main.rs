@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use roisey_else::app::{AppState, router};
-use roisey_else::auth::mailer::LogMailer;
+use roisey_else::auth::mailer::{LogMailer, Mailer, SmtpMailer};
 use roisey_else::config::Config;
 use roisey_else::db::Db;
 
@@ -24,7 +24,8 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str).unwrap_or("serve") {
         "serve" => serve(),
         "health" => health(),
-        "backup" | "create-admin" | "import" => {
+        "create-admin" => create_admin(&args[1..]),
+        "backup" | "import" => {
             eprintln!("not implemented");
             ExitCode::from(2)
         }
@@ -55,20 +56,78 @@ fn serve() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let mailer: Arc<dyn Mailer> = match (&config.smtp, config.dev) {
+        (Some(smtp), _) => match SmtpMailer::new(smtp) {
+            Ok(m) => Arc::new(m),
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
+        (None, true) => Arc::new(LogMailer),
+        (None, false) => {
+            eprintln!("SMTP_HOST is required (set ELSE_DEV=1 only for local development)");
+            return ExitCode::from(2);
+        }
+    };
     let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
     runtime.block_on(async {
         let addr = config.http_address;
-        let state = AppState::new(db, config, Arc::new(LogMailer));
+        let state = AppState::new(db, config, mailer);
         let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");
         tracing::info!(%addr, "listening");
-        axum::serve(listener, router(state))
-            .with_graceful_shutdown(async {
-                let _ = tokio::signal::ctrl_c().await;
-            })
-            .await
-            .expect("server");
+        axum::serve(
+            listener,
+            router(state).into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await
+        .expect("server");
     });
     ExitCode::SUCCESS
+}
+
+/// Value following `--name` in `args`.
+fn flag_value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+}
+
+fn open_data_db() -> Result<Db, ExitCode> {
+    let dir = env_or("DATA_DIR", "/data");
+    Db::open(&std::path::Path::new(&dir).join("else.db")).map_err(|e| {
+        eprintln!("database: {e}");
+        ExitCode::FAILURE
+    })
+}
+
+/// `else create-admin --email E --name N [--force]`
+fn create_admin(args: &[String]) -> ExitCode {
+    let (Some(email), Some(name)) = (flag_value(args, "--email"), flag_value(args, "--name"))
+    else {
+        eprintln!("usage: else create-admin --email <email> --name <name> [--force]");
+        return ExitCode::from(2);
+    };
+    let force = args.iter().any(|a| a == "--force");
+    let db = match open_data_db() {
+        Ok(db) => db,
+        Err(code) => return code,
+    };
+    let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+    match runtime.block_on(roisey_else::cli::create_admin(&db, email, name, force)) {
+        Ok(_) => {
+            println!("admin created");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// Container health probe: plain HTTP GET to the local listener.

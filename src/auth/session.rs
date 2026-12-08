@@ -64,6 +64,23 @@ pub fn create(tx: &Transaction, user_id: &str) -> Result<(String, String), DbErr
     Ok((token, csrf))
 }
 
+/// `Set-Cookie` value for a new session.
+pub fn set_cookie(token: &str, secure: bool) -> String {
+    format!(
+        "{COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}{}",
+        TTL_DAYS * 86_400,
+        if secure { "; Secure" } else { "" }
+    )
+}
+
+/// `Set-Cookie` value that removes the session cookie.
+pub fn clear_cookie(secure: bool) -> String {
+    format!(
+        "{COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0{}",
+        if secure { "; Secure" } else { "" }
+    )
+}
+
 /// Value of the `else_session` cookie, if present.
 pub fn token_from_headers(headers: &HeaderMap) -> Option<&str> {
     headers

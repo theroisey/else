@@ -84,3 +84,21 @@ impl From<rusqlite::Error> for ApiError {
         ApiError::from(DbError::from(e))
     }
 }
+
+/// JSON body extractor whose rejection is a fixed `422 {"error":"invalid_body"}`.
+pub struct ApiJson<T>(pub T);
+
+impl<S, T> axum::extract::FromRequest<S> for ApiJson<T>
+where
+    S: Send + Sync,
+    T: serde::de::DeserializeOwned,
+{
+    type Rejection = ApiError;
+
+    async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, ApiError> {
+        <Json<T> as axum::extract::FromRequest<S>>::from_request(req, state)
+            .await
+            .map(|Json(v)| ApiJson(v))
+            .map_err(|_| ApiError::Invalid("invalid_body"))
+    }
+}

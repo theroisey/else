@@ -1,6 +1,7 @@
 //! Authentication: session extractors and the write guard.
 
 pub mod mailer;
+pub mod otp;
 pub mod session;
 
 use axum::extract::FromRequestParts;
@@ -89,16 +90,21 @@ impl FromRequestParts<AppState> for Actor {
     }
 }
 
-/// Checks Origin and CSRF for a write. Does not check view-as.
-fn check_origin_and_csrf(parts: &Parts, state: &AppState, actor: &Actor) -> Result<(), ApiError> {
-    let origin = parts
-        .headers
+/// Requires the `Origin` header to equal `PUBLIC_ORIGIN` exactly.
+pub fn require_origin(headers: &axum::http::HeaderMap, state: &AppState) -> Result<(), ApiError> {
+    let origin = headers
         .get("origin")
         .and_then(|v| v.to_str().ok())
         .ok_or(ApiError::BadOrigin)?;
     if origin != state.config.public_origin {
         return Err(ApiError::BadOrigin);
     }
+    Ok(())
+}
+
+/// Checks Origin and CSRF for a write. Does not check view-as.
+fn check_origin_and_csrf(parts: &Parts, state: &AppState, actor: &Actor) -> Result<(), ApiError> {
+    require_origin(&parts.headers, state)?;
     let csrf = parts
         .headers
         .get("x-csrf")

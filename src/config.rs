@@ -14,6 +14,10 @@ pub struct Config {
     pub cookie_secure: bool,
     pub timezone: chrono_tz::Tz,
     pub smtp: Option<SmtpConfig>,
+    /// `ELSE_DEV=1`: allows running without SMTP (codes are not delivered, only logged as sent).
+    pub dev: bool,
+    /// `TRUST_PROXY=true`: take the client IP from the last `X-Forwarded-For` entry.
+    pub trust_proxy: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +63,14 @@ impl std::error::Error for ConfigError {}
 
 fn bad(key: &str, why: &str) -> ConfigError {
     ConfigError(format!("{key}: {why}"))
+}
+
+fn flag(v: Option<&str>, key: &str) -> Result<bool, ConfigError> {
+    match v {
+        None | Some("false") | Some("0") => Ok(false),
+        Some("true") | Some("1") => Ok(true),
+        Some(_) => Err(bad(key, "must be true or false")),
+    }
 }
 
 fn valid_origin(s: &str) -> bool {
@@ -117,11 +129,11 @@ impl Config {
         let smtp = match get("SMTP_HOST") {
             None => None,
             Some(host) => {
-                let tls = match get("SMTP_TLS").as_deref() {
+                let tls = match get("SMTP_SECURITY").as_deref() {
                     None | Some("starttls") => SmtpTls::Starttls,
                     Some("tls") => SmtpTls::Tls,
                     Some("none") => SmtpTls::None,
-                    Some(_) => return Err(bad("SMTP_TLS", "must be starttls, tls or none")),
+                    Some(_) => return Err(bad("SMTP_SECURITY", "must be starttls, tls or none")),
                 };
                 let default_port = match tls {
                     SmtpTls::Tls => "465",
@@ -138,7 +150,15 @@ impl Config {
                     host,
                     port,
                     username: get("SMTP_USERNAME"),
-                    password: get("SMTP_PASSWORD"),
+                    password: match get("SMTP_PASSWORD_FILE") {
+                        Some(path) => Some(
+                            std::fs::read_to_string(&path)
+                                .map_err(|_| bad("SMTP_PASSWORD_FILE", "cannot be read"))?
+                                .trim()
+                                .to_owned(),
+                        ),
+                        None => get("SMTP_PASSWORD"),
+                    },
                     from,
                     tls,
                 })
@@ -153,6 +173,8 @@ impl Config {
             cookie_secure,
             timezone,
             smtp,
+            dev: flag(get("ELSE_DEV").as_deref(), "ELSE_DEV")?,
+            trust_proxy: flag(get("TRUST_PROXY").as_deref(), "TRUST_PROXY")?,
         })
     }
 }

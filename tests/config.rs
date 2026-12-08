@@ -79,7 +79,7 @@ fn smtp_requires_from_when_host_is_set() {
         ("PUBLIC_ORIGIN", "http://a.test"),
         ("SMTP_HOST", "mail.test"),
         ("SMTP_FROM", "Else <no-reply@a.test>"),
-        ("SMTP_TLS", "tls"),
+        ("SMTP_SECURITY", "tls"),
         ("SMTP_PORT", "465"),
     ])
     .unwrap();

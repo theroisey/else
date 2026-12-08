@@ -60,7 +60,7 @@ jobs:
         run: docker buildx build --load -t "ghcr.io/theroisey/else:next-${GITHUB_SHA}" .
       - name: Smoke test
         run: |
-          docker run -d --name smoke -p 127.0.0.1:18080:8080 "ghcr.io/theroisey/else:next-${GITHUB_SHA}"
+          docker run -d --name smoke -p 127.0.0.1:18080:8080 -e PUBLIC_ORIGIN=http://127.0.0.1:18080 -e ELSE_DEV=1 "ghcr.io/theroisey/else:next-${GITHUB_SHA}"
           for i in $(seq 1 20); do curl -fsS 127.0.0.1:18080/health && exit 0; sleep 1; done
           docker logs smoke; exit 1
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
