@@ -1,10 +1,13 @@
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Duration;
 
 use roisey_else::app::{AppState, router};
+use roisey_else::auth::mailer::LogMailer;
+use roisey_else::config::Config;
+use roisey_else::db::Db;
 
 fn env_or(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_owned())
@@ -38,10 +41,24 @@ fn serve() -> ExitCode {
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
+    let config = match Config::from_env() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let db = match Db::open(&config.data_dir.join("else.db")) {
+        Ok(db) => db,
+        Err(e) => {
+            eprintln!("database: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
     runtime.block_on(async {
-        let state = AppState::new(PathBuf::from(env_or("WEB_DIR", "/app/web")));
-        let addr = http_address();
+        let addr = config.http_address;
+        let state = AppState::new(db, config, Arc::new(LogMailer));
         let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");
         tracing::info!(%addr, "listening");
         axum::serve(listener, router(state))

@@ -1,26 +1,48 @@
-use std::path::PathBuf;
+use std::sync::Arc;
 
 use axum::{Router, routing::get};
 use tower_http::services::{ServeDir, ServeFile};
 
+use crate::auth::mailer::Mailer;
+use crate::config::Config;
+use crate::db::Db;
+
 /// Shared state for every request handler.
 #[derive(Clone)]
 pub struct AppState {
-    pub web_dir: PathBuf,
+    pub db: Db,
+    pub config: Arc<Config>,
+    pub mailer: Arc<dyn Mailer>,
 }
 
 impl AppState {
-    pub fn new(web_dir: PathBuf) -> Self {
-        Self { web_dir }
+    pub fn new(db: Db, config: Config, mailer: Arc<dyn Mailer>) -> Self {
+        Self {
+            db,
+            config: Arc::new(config),
+            mailer,
+        }
     }
 }
 
-/// Builds the HTTP router: health, API (added later) and the SPA fallback.
+/// API routes (added by later tasks).
+fn api() -> Router<AppState> {
+    Router::new()
+}
+
+/// Builds the HTTP router: health, API and the SPA fallback.
 pub fn router(state: AppState) -> Router {
-    let index = state.web_dir.join("index.html");
-    let spa = ServeDir::new(&state.web_dir).fallback(ServeFile::new(index));
+    router_with(state, Router::new())
+}
+
+/// Same as [`router`] with extra routes merged in (used by tests).
+pub fn router_with(state: AppState, extra: Router<AppState>) -> Router {
+    let index = state.config.web_dir.join("index.html");
+    let spa = ServeDir::new(&state.config.web_dir).fallback(ServeFile::new(index));
     Router::new()
         .route("/health", get(|| async { "ok" }))
+        .merge(api())
+        .merge(extra)
         .fallback_service(spa)
         .with_state(state)
 }
