@@ -21,13 +21,27 @@ pub trait Mailer: Send + Sync {
     fn send_code<'a>(&'a self, to: &'a str, code: &'a str, locale: &'a str) -> MailFuture<'a>;
 }
 
-/// Development mailer: logs that a code was sent, never the code itself.
-pub struct LogMailer;
+/// Development mailer (`ELSE_DEV=1` only): logs that a code was sent, never the code itself.
+/// With `ELSE_TEST_CODE_FILE` set it writes the last code to that file for browser tests.
+pub struct LogMailer {
+    code_file: Option<std::path::PathBuf>,
+}
+
+impl LogMailer {
+    pub fn new(code_file: Option<std::path::PathBuf>) -> Self {
+        Self { code_file }
+    }
+}
 
 impl Mailer for LogMailer {
-    fn send_code<'a>(&'a self, _to: &'a str, _code: &'a str, _locale: &'a str) -> MailFuture<'a> {
+    fn send_code<'a>(&'a self, _to: &'a str, code: &'a str, _locale: &'a str) -> MailFuture<'a> {
         tracing::info!("code sent");
-        Box::pin(async { Ok(()) })
+        Box::pin(async move {
+            if let Some(path) = &self.code_file {
+                std::fs::write(path, code).map_err(|e| MailError(e.to_string()))?;
+            }
+            Ok(())
+        })
     }
 }
 

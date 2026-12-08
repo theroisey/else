@@ -1,0 +1,36 @@
+/* Ported from docs/design/demo.html (approved). Keep visual results identical. */
+/* Açılır menü */
+.dd{position:relative;display:block}
+.filters .dd{min-width:170px}
+.dd-native{position:absolute!important;left:0;bottom:0;width:100%!important;height:1px!important;opacity:0;pointer-events:none;padding:0!important;border:0!important}
+.dd-btn{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:42px;padding:0 13px 0 14px;border:1px solid var(--line2);border-radius:var(--r-sm);background:var(--card);font:400 14.5px var(--sans);letter-spacing:0;text-transform:none;color:var(--ink);cursor:pointer;text-align:left;transition:border-color .2s,box-shadow .2s}
+.dd-btn .dd-v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-btn i{font-size:9.5px;color:var(--accent-ink);transition:transform .3s var(--ease);flex:none}
+.dd-btn:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line2))}
+.dd-btn:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.dd.open .dd-btn{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.dd.open .dd-btn i{transform:rotate(180deg)}
+.filters .dd-btn{height:38px}
+.dd-list{position:fixed;z-index:500;background:var(--card);border:1px solid var(--line2);border-top:2px solid var(--accent);border-radius:var(--r);box-shadow:var(--sh3);padding:6px;max-height:300px;overflow:auto;overscroll-behavior:contain;transform-origin:top center;animation:ddIn .22s var(--ease);font:400 14px var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
+.dd-list.up{transform-origin:bottom center;border-top:1px solid var(--line2);border-bottom:2px solid var(--accent)}
+.dd-list.out{opacity:0;transform:translateY(-3px);transition:opacity .14s,transform .14s}
+@keyframes ddIn{from{opacity:0;transform:translateY(-5px) scaleY(.97)}}
+.dd-opt{position:relative;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:9px 12px 9px 16px;border-radius:2px;color:var(--ink2);cursor:pointer;white-space:nowrap;transition:background-color .15s,color .15s}
+.dd-opt::before{content:"";position:absolute;left:5px;top:50%;width:4px;height:4px;background:var(--accent);transform:translateY(-50%) rotate(45deg) scale(0);transition:transform .2s var(--ease)}
+.dd-opt i{font-size:10px;color:var(--accent-ink);opacity:0;transition:opacity .2s}
+.dd-opt.hi{background:var(--sunken);color:var(--ink)}
+.dd-opt.sel::before,.dd-opt[aria-selected=true]::before{transform:translateY(-50%) rotate(45deg) scale(1)}
+.dd-opt[aria-selected=true]{color:var(--ink);font-weight:500}
+.dd-opt[aria-selected=true] i{opacity:1}
+.dd-opt[aria-disabled=true]{opacity:.45;cursor:default}
+.dd-list::-webkit-scrollbar{width:8px}.dd-list::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px;border:2px solid var(--card)}
+
+/* Font Awesome inline SVG inside <i>: size follows the <i> font-size like the icon font did. */
+i>.svg-inline--fa{height:1em;vertical-align:-.125em}
+/* Inline styles from the demo moved to classes (strict CSP forbids style attributes). */
+.lbox .invite{text-align:center;border-top:1px solid var(--line);padding-top:16px}
+.lbox .lead-mail{color:var(--ink);font-style:normal}
+.viewas .btn{margin-left:auto}
+.me .who{min-width:0}
+.menu-rows{margin:-16px -22px -20px}
+.menu-rows .chev{color:var(--icon);font-size:11px}

@@ -42,6 +42,11 @@ jobs:
       - name: Web checks
         working-directory: web
         run: npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build
+      - name: Build server binary for browser tests
+        run: cargo build --locked
+      - name: Browser tests (login, shell, contrast, CSP)
+        working-directory: web
+        run: npx playwright install --with-deps chromium && npm run e2e
 
   image:
     name: Image

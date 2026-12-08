@@ -65,7 +65,9 @@ fn serve() -> ExitCode {
                 return ExitCode::from(2);
             }
         },
-        (None, true) => Arc::new(LogMailer),
+        (None, true) => Arc::new(LogMailer::new(
+            std::env::var_os("ELSE_TEST_CODE_FILE").map(std::path::PathBuf::from),
+        )),
         (None, false) => {
             eprintln!("SMTP_HOST is required (set ELSE_DEV=1 only for local development)");
             return ExitCode::from(2);

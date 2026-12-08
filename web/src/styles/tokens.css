@@ -1,0 +1,27 @@
+/* Ported from docs/design/demo.html (approved). Keep visual results identical. */
+:root{
+  --bg:#f0e9db;--surface:#f6f0e4;--card:#fffcf4;--sunken:#f5eee0;--hover:#f8f2e6;
+  --ink:#1a1915;--ink2:#36322a;--muted:#655c4d;--icon:#8b7d64;
+  --line:#e0d5c1;--line2:#c8b998;--accent:#9a7a3f;--accent-ink:#7a5d29;--accent-soft:#efe4cc;
+  --frame:#183126;--frame2:#1f3b2f;--frame-line:#2f5042;--on-frame:#f5efe2;--on-frame2:#bfc8bb;--frame-accent:#cdac6c;
+  --pri:#1d382d;--pri2:#26473a;--on-pri:#f7f0df;--pri-ring:#b8955a;
+  --ok:#2c5f43;--ok-bg:#e6efe5;--wa:#8a5f14;--wa-bg:#f5ead2;--da:#8f2e24;--da-bg:#f6e4df;--in:#33506f;--in-bg:#e5ebf2;
+  --sh1:0 1px 1px rgb(60 45 20/.05);
+  --sh2:0 1px 2px rgb(60 45 20/.05),0 8px 24px -12px rgb(60 45 20/.12);
+  --sh3:0 30px 80px -20px rgb(20 28 22/.4),0 2px 8px rgb(20 28 22/.08);
+  --overlay:rgb(14 24 19/.5);--grain:.42;
+  --r:4px;--r-sm:3px;
+  --sans:'Jost',ui-sans-serif,-apple-system,'Segoe UI',sans-serif;--serif:'Cormorant Garamond',Georgia,serif;
+  --ease:cubic-bezier(.22,.61,.36,1);
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#0c120f;--surface:#101814;--card:#141e19;--sunken:#111a15;--hover:#19251f;
+  --ink:#f1ebdd;--ink2:#d6cfbf;--muted:#a59e8e;--icon:#8f8875;
+  --line:#25332c;--line2:#3a4a40;--accent:#cdac6c;--accent-ink:#dcbd80;--accent-soft:#2a271b;
+  --frame:#0a110d;--frame2:#122019;--frame-line:#22332a;
+  --pri:#cdac6c;--pri2:#d8b97c;--on-pri:#11180f;--pri-ring:#5a4519;
+  --ok:#8fc4a0;--ok-bg:#162a1f;--wa:#e2b968;--wa-bg:#2b2414;--da:#ec9a8b;--da-bg:#2f1b17;--in:#a9bedc;--in-bg:#19222e;
+  --sh1:0 1px 1px rgb(0 0 0/.3);--sh2:0 1px 2px rgb(0 0 0/.3),0 10px 28px -14px rgb(0 0 0/.6);--sh3:0 30px 80px -18px rgb(0 0 0/.75);
+  --overlay:rgb(3 6 4/.66);--grain:.18;color-scheme:dark;
+}

@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
+use axum::http::{HeaderName, HeaderValue};
 use axum::{Router, routing::get};
 use tower_http::services::{ServeDir, ServeFile};
+use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::auth::mailer::Mailer;
 use crate::config::Config;
@@ -33,6 +35,16 @@ fn api() -> Router<AppState> {
         .merge(crate::routes::users::routes())
 }
 
+const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; \
+connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
+fn header(name: &'static str, value: &'static str) -> SetResponseHeaderLayer<HeaderValue> {
+    SetResponseHeaderLayer::overriding(
+        HeaderName::from_static(name),
+        HeaderValue::from_static(value),
+    )
+}
+
 /// Builds the HTTP router: health, API and the SPA fallback.
 pub fn router(state: AppState) -> Router {
     router_with(state, Router::new())
@@ -47,5 +59,8 @@ pub fn router_with(state: AppState, extra: Router<AppState>) -> Router {
         .merge(api())
         .merge(extra)
         .fallback_service(spa)
+        .layer(header("content-security-policy", CSP))
+        .layer(header("x-content-type-options", "nosniff"))
+        .layer(header("referrer-policy", "same-origin"))
         .with_state(state)
 }
