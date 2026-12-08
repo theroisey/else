@@ -1,0 +1,60 @@
+# Roisey Else
+
+Else is Roisey's internal system for client money, partner fee sharing, client requests and
+work tracking. It has three roles: admin (Yönetici), partner (Ortak) and client (Müşteri).
+
+It ships as one Rust binary (`else`) that serves the API and the React web app, with all
+state in SQLite under `/data`.
+
+## Run with Docker Compose
+
+The image tag is never implicit. CI publishes `ghcr.io/theroisey/else:next-<commit-sha>`.
+
+```sh
+export ELSE_TAG=next-<commit-sha>
+export PUBLIC_ORIGIN=https://else.example.com
+docker compose up -d
+```
+
+The app listens on `127.0.0.1:${APP_PORT:-8080}`. Put a TLS reverse proxy in front of it.
+
+## Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ELSE_TAG` | — (required) | Image tag to run, e.g. `next-<sha>` |
+| `PUBLIC_ORIGIN` | — (required) | Public URL; must match the browser `Origin` exactly |
+| `COOKIE_SECURE` | `true` | Set `false` only for local HTTP testing |
+| `APP_TIMEZONE` | `Europe/Istanbul` | Time zone for dates and reminders |
+| `APP_PORT` | `8080` | Host port bound on 127.0.0.1 |
+| `SMTP_HOST` | — | SMTP relay for login codes |
+| `SMTP_PORT` | `587` | SMTP port |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | — | SMTP credentials |
+| `SMTP_FROM` | — | Sender address for login codes |
+| `SMTP_TLS` | `starttls` | `starttls`, `tls` or `none` |
+| `DATA_DIR` | `/data` | Database and uploaded files |
+| `WEB_DIR` | `/app/web` | Built web app |
+| `HTTP_ADDRESS` | `0.0.0.0:8080` | Listen address inside the container |
+
+## Commands
+
+```sh
+else serve                                   # run the server (default)
+else health                                  # container health probe
+else backup <dest>                           # consistent copy of the database and files
+else create-admin --email <e> --name <n>     # create the first admin
+else import                                  # read-only import from the legacy database
+```
+
+Backups are manual: `docker compose exec else /else backup /data/backups/<name>`.
+
+## Development
+
+```sh
+cargo test
+cd web && npm ci && npm run dev
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

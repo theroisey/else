@@ -1,0 +1,12 @@
+.git
+.github
+.superpowers
+target
+data
+docs
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+.env
+**/.DS_Store

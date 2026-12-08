@@ -4,3 +4,5 @@ node_modules/
 /web/dist/
 .env
 /data/
+/web/test-results/
+/web/playwright-report/
