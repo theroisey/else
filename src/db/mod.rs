@@ -17,6 +17,7 @@ const READERS: usize = 4;
 pub enum DbError {
     Sqlite(rusqlite::Error),
     ChecksumMismatch(i64),
+    NewerThanBinary(i64),
     Task(String),
 }
 
@@ -26,6 +27,9 @@ impl fmt::Display for DbError {
             DbError::Sqlite(e) => write!(f, "sqlite: {e}"),
             DbError::ChecksumMismatch(v) => {
                 write!(f, "migration_checksum_mismatch: version {v}")
+            }
+            DbError::NewerThanBinary(v) => {
+                write!(f, "database_newer_than_binary: schema version {v}")
             }
             DbError::Task(e) => write!(f, "db task failed: {e}"),
         }
@@ -61,12 +65,15 @@ struct Inner {
     next: AtomicUsize,
 }
 
+/// `recursive_triggers` makes REPLACE-conflict deletions fire the append-only
+/// DELETE triggers, so `INSERT OR REPLACE` cannot rewrite money history.
 fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.busy_timeout(Duration::from_millis(5000))?;
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA synchronous = FULL;
-         PRAGMA foreign_keys = ON;",
+         PRAGMA foreign_keys = ON;
+         PRAGMA recursive_triggers = ON;",
     )
 }
 

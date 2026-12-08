@@ -14,6 +14,28 @@ fn app() -> TestApp {
     test_app_with(Router::new().route("/api/_whoami", get(whoami)))
 }
 
+async fn request_code_from(t: &TestApp, email: &str, ip: &str) -> u16 {
+    req("POST", "/api/auth/code")
+        .header("origin", ORIGIN)
+        .header("x-forwarded-for", ip)
+        .json(json!({ "email": email }))
+        .send(&t.router)
+        .await
+        .0
+        .as_u16()
+}
+
+async fn verify_from(t: &TestApp, email: &str, code: &str, ip: &str) -> u16 {
+    req("POST", "/api/auth/verify")
+        .header("origin", ORIGIN)
+        .header("x-forwarded-for", ip)
+        .json(json!({ "email": email, "code": code }))
+        .send(&t.router)
+        .await
+        .0
+        .as_u16()
+}
+
 async fn request_code(t: &TestApp, email: &str) -> (u16, Value) {
     let (s, b, _) = req("POST", "/api/auth/code")
         .header("origin", ORIGIN)
@@ -273,4 +295,98 @@ async fn create_admin_refuses_when_admin_exists() {
         .await,
         1
     );
+}
+
+const SHIFT_61S: &str = "UPDATE otp_challenges SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', created_at, '-61 seconds')";
+
+#[tokio::test]
+async fn foreign_ip_cannot_lock_out_the_victim() {
+    let t = app();
+    insert_user(&t.state, "boss@x.test", Role::Admin, None, "active").await;
+    // Attacker exhausts its own budget and burns every challenge it creates.
+    for _ in 0..6 {
+        assert_eq!(
+            request_code_from(&t, "boss@x.test", "198.51.100.7").await,
+            200
+        );
+        for _ in 0..5 {
+            verify_from(&t, "boss@x.test", "000000", "198.51.100.7").await;
+        }
+        exec(&t.state, SHIFT_61S).await;
+    }
+    let before = t.mailer.settle().await.len();
+    assert_eq!(
+        request_code_from(&t, "boss@x.test", "203.0.113.9").await,
+        200
+    );
+    let sent = t.mailer.wait_for(before + 1).await;
+    assert_eq!(sent.len(), before + 1, "victim still gets a code");
+    let code = sent.last().unwrap().1.clone();
+    assert_eq!(
+        verify_from(&t, "boss@x.test", &code, "203.0.113.9").await,
+        200
+    );
+}
+
+#[tokio::test]
+async fn code_only_verifies_from_the_requesting_ip() {
+    let t = app();
+    insert_user(&t.state, "a@x.test", Role::Admin, None, "active").await;
+    request_code_from(&t, "a@x.test", "203.0.113.9").await;
+    let code = t.mailer.wait_for(1).await[0].1.clone();
+    assert_eq!(
+        verify_from(&t, "a@x.test", &code, "198.51.100.7").await,
+        422
+    );
+    assert_eq!(verify_from(&t, "a@x.test", &code, "203.0.113.9").await, 200);
+}
+
+#[tokio::test]
+async fn email_wide_hourly_cap_limits_sends_across_ips() {
+    let t = app();
+    insert_user(&t.state, "a@x.test", Role::Admin, None, "active").await;
+    for i in 0..21 {
+        request_code_from(&t, "a@x.test", &format!("198.51.100.{i}")).await;
+    }
+    assert_eq!(t.mailer.settle().await.len(), 20);
+}
+
+#[tokio::test]
+async fn daily_failure_cap_blocks_ips_that_already_failed() {
+    let t = app();
+    insert_user(&t.state, "a@x.test", Role::Admin, None, "active").await;
+    // 50 failed guesses from one IP earlier today (outside the hourly window).
+    exec(
+        &t.state,
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10)
+         INSERT INTO otp_challenges(id, email, code_hash, attempts, ip, expires_at, created_at, consumed_at)
+         SELECT 'old' || i, 'a@x.test', 'x', 5, '198.51.100.7',
+                strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-2 hours'),
+                strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-2 hours'),
+                strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-2 hours') FROM n",
+    )
+    .await;
+    request_code_from(&t, "a@x.test", "198.51.100.7").await;
+    let code = t.mailer.wait_for(1).await[0].1.clone();
+    assert_eq!(
+        verify_from(&t, "a@x.test", &code, "198.51.100.7").await,
+        422,
+        "attacker IP blocked"
+    );
+
+    request_code_from(&t, "a@x.test", "203.0.113.9").await;
+    let code = t.mailer.wait_for(2).await[1].1.clone();
+    assert_eq!(
+        verify_from(&t, "a@x.test", &code, "203.0.113.9").await,
+        200,
+        "clean IP still works"
+    );
+}
+
+#[test]
+fn ipv6_rate_key_uses_the_slash_64() {
+    use roisey_else::routes::auth::rate_key;
+    assert_eq!(rate_key("2001:db8:1:2:aaaa::1"), "2001:db8:1:2::/64");
+    assert_eq!(rate_key("2001:db8:1:2:bbbb::9"), "2001:db8:1:2::/64");
+    assert_eq!(rate_key("203.0.113.9"), "203.0.113.9");
 }

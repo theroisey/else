@@ -59,6 +59,8 @@ pub fn test_app_with(extra: Router<AppState>) -> TestApp {
         "PUBLIC_ORIGIN" => Some(ORIGIN.into()),
         "DATA_DIR" | "WEB_DIR" => Some(d.clone()),
         "COOKIE_SECURE" => Some("false".into()),
+        // Tests pick the client IP through X-Forwarded-For; no header means "unknown".
+        "TRUST_PROXY" => Some("true".into()),
         _ => None,
     })
     .unwrap();

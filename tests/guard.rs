@@ -222,3 +222,44 @@ async fn request_id_of_another_user_is_conflict() {
         (409, json!({"error": "request_id_reused"}))
     );
 }
+
+#[tokio::test]
+async fn session_cookie_slides_with_the_server_expiry() {
+    let t = app();
+    let (cookie, _, id) = login_as(&t.state, Role::Admin, None).await;
+    let (_, _, res) = req("GET", "/api/_whoami")
+        .cookie(&cookie)
+        .send(&t.router)
+        .await;
+    assert!(
+        res.headers().get("set-cookie").is_none(),
+        "fresh session: no reissue"
+    );
+    t.state
+        .db
+        .write(move |tx| {
+            tx.execute(
+                "UPDATE sessions SET last_seen_at = '2000-01-01T00:00:00Z' WHERE user_id = ?1",
+                [&id],
+            )?;
+            Ok::<_, DbError>(())
+        })
+        .await
+        .unwrap();
+    let (s, _, res) = req("GET", "/api/_whoami")
+        .cookie(&cookie)
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200);
+    let set = res
+        .headers()
+        .get("set-cookie")
+        .expect("reissued cookie")
+        .to_str()
+        .unwrap();
+    assert!(set.starts_with(&format!("{cookie};")), "{set}");
+    assert!(
+        set.contains("Max-Age=2592000") && set.contains("HttpOnly"),
+        "{set}"
+    );
+}

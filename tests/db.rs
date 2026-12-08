@@ -186,3 +186,58 @@ async fn write_rolls_back_on_error() {
         .unwrap();
     assert_eq!(n, 0);
 }
+
+#[tokio::test]
+async fn insert_or_replace_cannot_rewrite_money_rows() {
+    let (_dir, path) = temp_db_path();
+    let db = Db::open(&path).unwrap();
+    let errs = db
+        .write(|tx| {
+            let charge = seed_charge(tx);
+            pay(tx, "p1", &charge, 600)?;
+            refund(tx, "r1", "p1", 100)?;
+            tx.execute(
+                "INSERT INTO partner_moves(id, partner_id, direction, moved_on, amount, currency)
+                 VALUES ('m1', 'u1', 'roisey_to_partner', '2026-01-04', 50, 'EUR')",
+                [],
+            )?;
+            let attempts = [
+                "INSERT OR REPLACE INTO payments(id, charge_id, paid_on, amount) VALUES ('p1', 'ch1', '1999-01-01', 5)",
+                "REPLACE INTO refunds(id, payment_id, refunded_on, amount, reason) VALUES ('r1', 'p1', '1999-01-01', 1, 'x')",
+                "INSERT OR REPLACE INTO partner_moves(id, partner_id, direction, moved_on, amount, currency) VALUES ('m1', 'u1', 'partner_to_roisey', '1999-01-01', 1, 'EUR')",
+                "INSERT OR REPLACE INTO service_terms(id, service_id, effective_from, amount, currency, partner_share) VALUES ('t1', 's1', '2026-01-01', 1, 'EUR', 0)",
+            ];
+            Ok::<_, DbError>(
+                attempts
+                    .iter()
+                    .map(|sql| tx.execute(sql, []).map(|_| ()).map_err(|e| e.to_string()))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .await
+        .unwrap();
+    for e in errs {
+        assert!(
+            e.as_ref().is_err_and(|m| m.contains("append_only")),
+            "{e:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn database_newer_than_binary_is_refused() {
+    let (_dir, path) = temp_db_path();
+    drop(Db::open(&path).unwrap());
+    Connection::open(&path)
+        .unwrap()
+        .execute(
+            "INSERT INTO schema_migrations(version, name, sha256, applied_at) VALUES (999, 'future.sql', 'x', '2030-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    let err = Db::open(&path).err().expect("open must fail");
+    assert!(
+        err.to_string().contains("database_newer_than_binary"),
+        "{err}"
+    );
+}

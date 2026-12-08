@@ -32,9 +32,9 @@ fn client_ip(state: &AppState, headers: &HeaderMap, peer: Option<SocketAddr>) ->
             .map(str::trim)
             .filter(|v| v.parse::<std::net::IpAddr>().is_ok())
     {
-        return ip.to_owned();
+        return rate_key(ip);
     }
-    peer.map(|p| p.ip().to_string())
+    peer.map(|p| rate_key(&p.ip().to_string()))
         .unwrap_or_else(|| "unknown".into())
 }
 
@@ -80,12 +80,15 @@ struct VerifyBody {
 async fn verify(
     State(state): State<AppState>,
     headers: HeaderMap,
+    ext: axum::http::Extensions,
     ApiJson(body): ApiJson<VerifyBody>,
 ) -> Result<Response, ApiError> {
     require_origin(&headers, &state)?;
+    let peer = ext.get::<ConnectInfo<SocketAddr>>().map(|c| c.0);
+    let ip = client_ip(&state, &headers, peer);
     let result = state
         .db
-        .write(move |tx| otp::verify(tx, &body.email, body.code.trim()))
+        .write(move |tx| otp::verify(tx, &body.email, body.code.trim(), &ip))
         .await
         .map_err(ApiError::from)?;
     let Some((token, csrf)) = result else {
@@ -117,4 +120,16 @@ async fn logout(State(state): State<AppState>, w: ViewAsExit) -> Result<Response
             .map_err(|_| ApiError::Internal)?,
     );
     Ok(res)
+}
+
+/// Rate-limit key for a client IP: IPv4 as is, IPv6 reduced to its /64
+/// (one subscriber usually owns a whole /64).
+pub fn rate_key(ip: &str) -> String {
+    match ip.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V6(v6)) => {
+            let s = v6.segments();
+            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+        }
+        _ => ip.to_owned(),
+    }
 }

@@ -105,15 +105,21 @@ struct Row {
     view_as: Option<(String, String, Option<String>)>,
 }
 
+/// Set by the session extractor when it slid the expiry, so the response
+/// re-sends the cookie with a fresh Max-Age (spec §5: 30-day sliding session).
+#[derive(Clone, Default)]
+pub struct SlideSignal(pub std::sync::Arc<std::sync::atomic::AtomicBool>);
+
 enum Outcome {
-    Ok(Actor),
+    Ok(Actor, bool),
     /// Session or user no longer valid; stale rows were removed.
     Reject,
 }
 
 /// Loads and validates the session behind `token`, sliding its expiry when due.
 /// Invalid sessions are deleted; sessions of non-active users are all deleted.
-pub async fn authenticate(db: &Db, token: &str) -> Result<Actor, ApiError> {
+/// Returns the actor and whether the expiry was slid.
+pub async fn authenticate(db: &Db, token: &str) -> Result<(Actor, bool), ApiError> {
     let hash = hash_token(token);
     let outcome = db
         .write(move |tx| {
@@ -160,7 +166,8 @@ pub async fn authenticate(db: &Db, token: &str) -> Result<Actor, ApiError> {
                 tx.execute("DELETE FROM sessions WHERE id = ?1", [&row.session_id])?;
                 return Ok(Outcome::Reject);
             };
-            if parse_ts(&row.last_seen_at).is_none_or(|t| now - t > SLIDE_AFTER) {
+            let slid = parse_ts(&row.last_seen_at).is_none_or(|t| now - t > SLIDE_AFTER);
+            if slid {
                 tx.execute(
                     "UPDATE sessions SET expires_at = ?1, last_seen_at = ?2 WHERE id = ?3",
                     params![
@@ -178,18 +185,21 @@ pub async fn authenticate(db: &Db, token: &str) -> Result<Actor, ApiError> {
                 }),
                 None => None,
             };
-            Ok(Outcome::Ok(Actor {
-                user_id: row.user_id,
-                role,
-                client_id: row.client_id,
-                session_id: row.session_id,
-                csrf: row.csrf,
-                view_as,
-            }))
+            Ok(Outcome::Ok(
+                Actor {
+                    user_id: row.user_id,
+                    role,
+                    client_id: row.client_id,
+                    session_id: row.session_id,
+                    csrf: row.csrf,
+                    view_as,
+                },
+                slid,
+            ))
         })
         .await?;
     match outcome {
-        Outcome::Ok(a) => Ok(a),
+        Outcome::Ok(a, slid) => Ok((a, slid)),
         Outcome::Reject => Err(ApiError::Unauthorized),
     }
 }

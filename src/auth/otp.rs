@@ -14,8 +14,14 @@ use crate::db::DbError;
 pub const CODE_TTL_SECS: i64 = 600;
 pub const MAX_ATTEMPTS: i64 = 5;
 const COOLDOWN_SECS: i64 = 60;
-const PER_EMAIL_PER_HOUR: i64 = 5;
+/// Sends per (email, IP) per hour.
+const PER_EMAIL_IP_PER_HOUR: i64 = 5;
+/// Sends per email per hour across all IPs.
+const PER_EMAIL_PER_HOUR: i64 = 20;
 const PER_IP_PER_HOUR: i64 = 30;
+/// Once an email collects this many failed guesses in 24 h, IPs that already
+/// failed for it can no longer verify; IPs with no failures still can.
+const FAILURES_PER_EMAIL_PER_DAY: i64 = 50;
 
 /// Lowercased, trimmed email.
 pub fn normalize(email: &str) -> String {
@@ -67,8 +73,8 @@ fn to_hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn count(tx: &Transaction, sql: &str, key: &str, since: &str) -> Result<i64, DbError> {
-    Ok(tx.query_row(sql, params![key, since], |r| r.get(0))?)
+fn count(tx: &Transaction, sql: &str, args: &[&dyn rusqlite::ToSql]) -> Result<i64, DbError> {
+    Ok(tx.query_row(sql, args, |r| r.get(0))?)
 }
 
 /// Records a challenge when limits allow. Returns the mail to send, if the email
@@ -79,24 +85,16 @@ pub fn request(tx: &Transaction, email: &str, ip: &str) -> Result<Option<Deliver
     let hour_ago = fmt_ts(now - Duration::hours(1));
     let cooldown = fmt_ts(now - Duration::seconds(COOLDOWN_SECS));
 
-    if count(
-        tx,
-        "SELECT COUNT(*) FROM otp_challenges WHERE ip = ?1 AND created_at > ?2",
-        ip,
-        &hour_ago,
-    )? >= PER_IP_PER_HOUR
-        || count(
-            tx,
-            "SELECT COUNT(*) FROM otp_challenges WHERE email = ?1 AND created_at > ?2",
-            &email,
-            &cooldown,
-        )? > 0
-        || count(
-            tx,
-            "SELECT COUNT(*) FROM otp_challenges WHERE email = ?1 AND created_at > ?2",
-            &email,
-            &hour_ago,
-        )? >= PER_EMAIL_PER_HOUR
+    // Limits are keyed per (email, IP) so a foreign IP cannot spend the victim's budget;
+    // the email-wide cap is higher and only bounds total mail volume.
+    let by_ip = "SELECT COUNT(*) FROM otp_challenges WHERE ip = ?1 AND created_at > ?2";
+    let by_email_ip =
+        "SELECT COUNT(*) FROM otp_challenges WHERE email = ?1 AND ip = ?2 AND created_at > ?3";
+    let by_email = "SELECT COUNT(*) FROM otp_challenges WHERE email = ?1 AND created_at > ?2";
+    if count(tx, by_ip, &[&ip, &hour_ago])? >= PER_IP_PER_HOUR
+        || count(tx, by_email_ip, &[&email, &ip, &cooldown])? > 0
+        || count(tx, by_email_ip, &[&email, &ip, &hour_ago])? >= PER_EMAIL_IP_PER_HOUR
+        || count(tx, by_email, &[&email, &hour_ago])? >= PER_EMAIL_PER_HOUR
     {
         return Ok(None);
     }
@@ -114,8 +112,9 @@ pub fn request(tx: &Transaction, email: &str, ip: &str) -> Result<Option<Deliver
     let hash = to_hex(&code_hash(&secret(tx)?, &id, &code));
     let ts = fmt_ts(now);
     tx.execute(
-        "UPDATE otp_challenges SET consumed_at = ?1 WHERE email = ?2 AND consumed_at IS NULL",
-        params![ts, email],
+        "UPDATE otp_challenges SET consumed_at = ?1
+         WHERE email = ?2 AND ip = ?3 AND consumed_at IS NULL",
+        params![ts, email, ip],
     )?;
     tx.execute(
         "INSERT INTO otp_challenges(id, email, user_id, code_hash, ip, expires_at, created_at)
@@ -137,23 +136,35 @@ pub fn request(tx: &Transaction, email: &str, ip: &str) -> Result<Option<Deliver
     }))
 }
 
-/// Checks a code. On success consumes the challenge, activates an invited user and
+/// Checks a code against the latest open challenge requested from the same IP.
+/// Wrong guesses from one IP therefore never burn a challenge another IP is using.
+/// On success consumes the challenge, activates an invited user and
 /// creates a session (token, csrf). Failed attempts are counted and must be committed,
 /// so this returns `Ok(None)` for a wrong code rather than an error.
 pub fn verify(
     tx: &Transaction,
     email: &str,
     code: &str,
+    ip: &str,
 ) -> Result<Option<(String, String)>, DbError> {
     let email = normalize(email);
     let now = now();
     let fresh_since = fmt_ts(now - Duration::seconds(CODE_TTL_SECS));
+    let day_ago = fmt_ts(now - Duration::days(1));
+    let failures = "SELECT COALESCE(SUM(attempts), 0) FROM otp_challenges WHERE email = ?1 AND created_at > ?2";
+    let failures_ip = "SELECT COALESCE(SUM(attempts), 0) FROM otp_challenges
+                       WHERE email = ?1 AND ip = ?2 AND created_at > ?3";
+    if count(tx, failures, &[&email, &day_ago])? >= FAILURES_PER_EMAIL_PER_DAY
+        && count(tx, failures_ip, &[&email, &ip, &day_ago])? > 0
+    {
+        return Ok(None);
+    }
     let row: Option<(String, Option<String>, String, i64)> = tx
         .query_row(
             "SELECT id, user_id, code_hash, attempts FROM otp_challenges
-             WHERE email = ?1 AND consumed_at IS NULL AND created_at > ?2
+             WHERE email = ?1 AND ip = ?2 AND consumed_at IS NULL AND created_at > ?3
              ORDER BY created_at DESC LIMIT 1",
-            params![email, fresh_since],
+            params![email, ip, fresh_since],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .optional()?;

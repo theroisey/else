@@ -86,7 +86,11 @@ impl FromRequestParts<AppState> for Actor {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
         let token = session::token_from_headers(&parts.headers).ok_or(ApiError::Unauthorized)?;
-        session::authenticate(&state.db, token).await
+        let (actor, slid) = session::authenticate(&state.db, token).await?;
+        if slid && let Some(signal) = parts.extensions.get::<session::SlideSignal>() {
+            signal.0.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        Ok(actor)
     }
 }
 

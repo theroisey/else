@@ -28,6 +28,15 @@ pub fn run(conn: &mut Connection) -> Result<(), DbError> {
             applied_at TEXT NOT NULL
         ) STRICT;",
     )?;
+    let newest: Option<i64> =
+        conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
+            r.get(0)
+        })?;
+    let known = MIGRATIONS.last().map(|m| m.0).unwrap_or(0);
+    if let Some(v) = newest.filter(|v| *v > known) {
+        // An older binary must not run on a schema it does not know (e.g. after a rollback).
+        return Err(DbError::NewerThanBinary(v));
+    }
     for &(version, name, sql) in MIGRATIONS {
         let sum = sha256_hex(sql.as_bytes());
         let applied: Option<String> = conn

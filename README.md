@@ -28,12 +28,12 @@ The app listens on `127.0.0.1:${APP_PORT:-8080}`. Put a TLS reverse proxy in fro
 | `APP_TIMEZONE` | `Europe/Istanbul` | Time zone for dates and reminders |
 | `APP_PORT` | `8080` | Host port bound on 127.0.0.1 |
 | `SMTP_HOST` | — | SMTP relay for login codes |
-| `SMTP_PORT` | `587` | SMTP port |
+| `SMTP_PORT` | by security: 587 / 465 / 25 | SMTP port |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | — | SMTP credentials |
 | `SMTP_FROM` | — | Sender address for login codes |
 | `SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `none` |
 | `SMTP_PASSWORD_FILE` | — | Read the SMTP password from this file instead |
-| `TRUST_PROXY` | `false` | Use the last `X-Forwarded-For` entry as client IP (set behind your reverse proxy) |
+| `TRUST_PROXY` | `false` (compose: `true`) | Use the last `X-Forwarded-For` entry as client IP. Compose enables it because the port is loopback-only; the reverse proxy must append the real client IP to `X-Forwarded-For` |
 | `ELSE_DEV` | — | `1` allows running without SMTP for local development only |
 | `DATA_DIR` | `/data` | Database and uploaded files |
 | `WEB_DIR` | `/app/web` | Built web app |

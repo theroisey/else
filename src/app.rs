@@ -45,6 +45,29 @@ fn header(name: &'static str, value: &'static str) -> SetResponseHeaderLayer<Hea
     )
 }
 
+/// Re-sends the session cookie when the extractor slid the session expiry.
+async fn slide_cookie(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    mut req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let token = crate::auth::session::token_from_headers(req.headers()).map(str::to_owned);
+    let signal = crate::auth::session::SlideSignal::default();
+    req.extensions_mut().insert(signal.clone());
+    let mut res = next.run(req).await;
+    if signal.0.load(std::sync::atomic::Ordering::Relaxed)
+        && !res.headers().contains_key(axum::http::header::SET_COOKIE)
+        && let Some(token) = token
+        && let Ok(v) = HeaderValue::from_str(&crate::auth::session::set_cookie(
+            &token,
+            state.config.cookie_secure,
+        ))
+    {
+        res.headers_mut().insert(axum::http::header::SET_COOKIE, v);
+    }
+    res
+}
+
 /// Builds the HTTP router: health, API and the SPA fallback.
 pub fn router(state: AppState) -> Router {
     router_with(state, Router::new())
@@ -59,6 +82,10 @@ pub fn router_with(state: AppState, extra: Router<AppState>) -> Router {
         .merge(api())
         .merge(extra)
         .fallback_service(spa)
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            slide_cookie,
+        ))
         .layer(header("content-security-policy", CSP))
         .layer(header("x-content-type-options", "nosniff"))
         .layer(header("referrer-policy", "same-origin"))
