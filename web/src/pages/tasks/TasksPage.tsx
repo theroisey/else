@@ -57,7 +57,7 @@ function TaskGroups({ me }: { me: Me }) {
   if (!tasks.length)
     return (
       <Card>
-        <TaskRows list={[]} />
+        <TaskRows list={[]} me={me} />
       </Card>
     );
   const groups = new Map<string, Task[]>();
@@ -73,7 +73,7 @@ function TaskGroups({ me }: { me: Me }) {
             </>
           }
         >
-          <TaskRows list={list} readOnly={me.view_as != null} />
+          <TaskRows list={list} me={me} />
         </Card>
       ))}
     </div>

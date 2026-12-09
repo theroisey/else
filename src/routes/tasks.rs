@@ -182,7 +182,8 @@ struct DoneBody {
     done: bool,
 }
 
-/// Completes or reopens a visible task. Sending the current state again changes nothing.
+/// Completes or reopens a visible task (an admin or the assignee). Sending the current state
+/// again changes nothing.
 async fn set_done(
     State(state): State<AppState>,
     w: Writer,
@@ -196,6 +197,12 @@ async fn set_done(
         .write(move |tx| {
             idempotency::run(tx, &actor, body.request_id, |tx| {
                 let cur = load_one(tx, &sc, &id)?;
+                // A partner sees their clients' tasks but completes only their own.
+                if actor.role != crate::auth::Role::Admin
+                    && cur["assignee_id"] != actor.user_id.as_str()
+                {
+                    return Err(ApiError::Forbidden);
+                }
                 if cur["done"] == body.done {
                     return Ok(cur);
                 }

@@ -3,10 +3,15 @@ import { faListCheck } from "@fortawesome/free-solid-svg-icons";
 import type { Task } from "../../api/work";
 import { useWrite } from "../../api/money";
 import { Empty } from "../../ui/Empty";
-import { daysBetween, fd, short, todayIso, useErrorToast } from "../common";
+import type { Me } from "../../api/client";
+import { daysBetween, fd, roleOf, short, todayIso, useErrorToast } from "../common";
 
 /** Demo `taskRows`: a checkbox, the client and assignee line, and the due text. */
-export function TaskRows({ list, readOnly }: { list: Task[]; readOnly?: boolean }) {
+/** `me` limits the checkbox to the caller's own tasks unless they are an admin. */
+export function TaskRows({ list, me }: { list: Task[]; me: Me }) {
+  const readOnly = me.view_as != null;
+  const admin = roleOf(me) === "admin";
+  const self = me.view_as?.id ?? me.id;
   const nav = useNavigate();
   const w = useWrite<{ done: boolean }, Task>("POST");
   const fail = useErrorToast();
@@ -24,7 +29,7 @@ export function TaskRows({ list, readOnly }: { list: Task[]; readOnly?: boolean 
                 type="checkbox"
                 className="chk"
                 checked={t.done}
-                disabled={readOnly}
+                disabled={readOnly || (!admin && t.assignee_id !== self)}
                 onChange={() => toggle(t)}
                 aria-label="Tamamlandı"
               />

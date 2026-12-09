@@ -258,7 +258,11 @@ async fn recurring_visibility() {
         .map(|i| i["title"].as_str().unwrap())
         .collect();
     titles.sort();
-    assert_eq!(titles, ["A", "kendi"]);
+    assert_eq!(
+        titles,
+        ["kendi"],
+        "a partner sees only rules assigned to them (demo P.tasks)"
+    );
     let active = |r: &Value| format!("/api/recurring/{}/active", r["id"].as_str().unwrap());
     assert_eq!(
         c.post(&c.partner, &active(&on_b), json!({"active": false}))
@@ -270,7 +274,7 @@ async fn recurring_visibility() {
         c.post(&c.partner, &active(&on_a), json!({"active": false}))
             .await
             .0,
-        403
+        404
     );
     assert_eq!(
         c.post(&c.partner, &active(&own), json!({"active": false}))

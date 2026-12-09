@@ -49,8 +49,15 @@ export const useTasks = (clientId?: string) =>
     queryFn: () => api<{ items: Task[] }>("GET", clientId ? `/api/tasks?client_id=${clientId}` : "/api/tasks"),
     select: (d) => d.items,
   });
-export const useReminders = () =>
-  useQuery({ queryKey: ["reminders"], queryFn: () => api<{ items: Reminder[] }>("GET", "/api/reminders"), select: (d) => d.items });
+/** Open reminders; polled so a reminder that fires shows up in the nav count (spec §8). */
+export const useReminders = (enabled = true) =>
+  useQuery({
+    queryKey: ["reminders"],
+    queryFn: () => api<{ items: Reminder[] }>("GET", "/api/reminders"),
+    select: (d) => d.items,
+    enabled,
+    refetchInterval: 60_000,
+  });
 export const useRecurring = () =>
   useQuery({ queryKey: ["recurring"], queryFn: () => api<{ items: Recurring[] }>("GET", "/api/recurring"), select: (d) => d.items });
 /** Who a task may be assigned to: active and invited admins and partners, or only the partner. */

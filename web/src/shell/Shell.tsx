@@ -9,6 +9,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { NAV, items } from "./nav";
 import { useRequests } from "../api/requests";
+import { useReminders } from "../api/work";
 
 const initials = (n: string) =>
   n
@@ -52,6 +53,9 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
   const { data: openReqs } = useRequests("open");
   const waiting = role === "client" ? ["approval", "info"] : ["new", "review", "info", "approval"];
   const reqCount = (openReqs?.rows ?? []).filter((r) => waiting.includes(r.status)).length;
+  // In-app reminder notice: the viewer's own reminders whose time has come and that are not done.
+  const { data: reminders } = useReminders(role !== "client");
+  const remCount = (reminders ?? []).filter((h) => h.fired && !h.done && h.owner_id === (viewed?.id ?? me.id)).length;
   const go = (p: string) => {
     setMore(false);
     navigate(p === "today" ? "/" : `/${p}`);
@@ -99,6 +103,7 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
                 <Icon icon={e.icon} />
                 <span>{e.label}</span>
                 {e.page === "requests" && reqCount > 0 && <span className="cnt">{reqCount}</span>}
+                {e.page === "tasks" && remCount > 0 && <span className="cnt">{remCount}</span>}
               </button>
             ),
           )}

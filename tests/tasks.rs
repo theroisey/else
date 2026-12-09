@@ -141,9 +141,20 @@ async fn visibility_by_role() {
         }
     };
     mk("t1", c.partner.2.clone(), None).await;
-    mk("t2", c.admin.2.clone(), Some("A")).await;
+    let t2 = mk("t2", c.admin.2.clone(), Some("A")).await;
     let t3 = mk("t3", c.admin.2.clone(), Some("B")).await;
     assert_eq!(c.titles(&c.partner).await, ["t1", "t2"]);
+    assert_eq!(
+        c.post(
+            &c.partner,
+            &format!("/api/tasks/{t2}/done"),
+            json!({"done": true})
+        )
+        .await
+        .0,
+        403,
+        "only the assignee or an admin completes a task"
+    );
     assert_eq!(c.titles(&c.admin).await, ["t1", "t2", "t3"]);
     assert_eq!(
         c.post(

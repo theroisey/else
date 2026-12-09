@@ -131,20 +131,22 @@ pub fn tasks_where(scope: &Scope) -> &'static str {
     }
 }
 
-/// Condition on reminders aliased `m`.
+/// Condition on reminders aliased `m`. Reminders are personal: a partner sees only their own
+/// (demo `P.tasks`), even when one names a client they share.
 pub fn reminders_where(scope: &Scope) -> &'static str {
     match scope {
         Scope::All => "(:scope = '' OR 1)",
-        Scope::Partner(_) => work_where!("m.owner_id", "m.client_id"),
+        Scope::Partner(_) => "m.owner_id = :scope",
         Scope::Client(_) => "(0 AND :scope = :scope)",
     }
 }
 
-/// Condition on recurring tasks aliased `g`.
+/// Condition on recurring tasks aliased `g`: a partner sees only rules assigned to them
+/// (demo `P.tasks`).
 pub fn recurring_where(scope: &Scope) -> &'static str {
     match scope {
         Scope::All => "(:scope = '' OR 1)",
-        Scope::Partner(_) => work_where!("g.assignee_id", "g.client_id"),
+        Scope::Partner(_) => "g.assignee_id = :scope",
         Scope::Client(_) => "(0 AND :scope = :scope)",
     }
 }

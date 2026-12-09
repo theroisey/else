@@ -226,9 +226,11 @@ async fn reminder_visibility() {
         .map(|i| i["id"].as_str().unwrap())
         .collect();
     ids.sort();
-    let mut want = vec![own.as_str(), on_a.as_str()];
-    want.sort();
-    assert_eq!(ids, want);
+    assert_eq!(
+        ids,
+        [own.as_str()],
+        "a partner sees only their own reminders (demo P.tasks)"
+    );
     assert_eq!(
         c.post(
             &c.partner,
@@ -247,7 +249,7 @@ async fn reminder_visibility() {
         )
         .await
         .0,
-        403
+        404
     );
     assert_eq!(
         c.post(&c.partner, &format!("/api/reminders/{own}/done"), json!({}))

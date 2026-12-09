@@ -14,7 +14,7 @@ export function ClientTasksTab({ me, clientId }: { me: Me; clientId: string }) {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <Card>{tasks && <TaskRows list={tasks} readOnly={me.view_as != null} />}</Card>
+      <Card>{tasks && <TaskRows list={tasks} me={me} />}</Card>
       <p className="below">
         <Button onClick={() => setAdding(true)}>
           <Icon icon={faPlus} />

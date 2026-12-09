@@ -122,6 +122,17 @@ describe("TasksPage", () => {
   });
 });
 
+describe("TaskRows", () => {
+  it("lets a partner tick only their own tasks", async () => {
+    mockApi({
+      "GET /api/tasks": { items: [task(), task({ id: "t2", title: "Yöneticinin işi", assignee_id: "a1", assignee_name: "Ezgi" })] },
+    });
+    renderAt("/tasks", "/tasks", <TasksPage me={meAs("partner")} />);
+    await screen.findByText("Yöneticinin işi");
+    expect(screen.getAllByRole("checkbox", { name: "Tamamlandı" }).map((c) => (c as HTMLInputElement).disabled)).toEqual([false, true]);
+  });
+});
+
 describe("dialogs", () => {
   it("partner sees only themself as assignee", async () => {
     mockApi({ "GET /api/tasks/assignees": [{ id: "me", name: "Ayşe Demir" }], "GET /api/clients": [], "GET /api/tasks": { items: [] } });
