@@ -10,7 +10,6 @@ import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { Kpi } from "../../ui/Kpi";
 import { Seg } from "../../ui/Seg";
-import { Placeholder } from "../Placeholder";
 import { ServiceDialog } from "../services/ServiceDialog";
 import { NewServiceDialog } from "../services/NewServiceDialog";
 import { ServicesTable } from "../services/ServicesTable";
@@ -24,6 +23,7 @@ import { RequestTable } from "../requests/RequestsPage";
 import { NewRequestDialog } from "../requests/NewRequestDialog";
 import { ReqBadge } from "../requests/labels";
 import { ClientUsersTab } from "../users/ClientUsersTab";
+import { AuditTable } from "../audit/AuditTable";
 
 type Tab = "ozet" | "hizmet" | "borc" | "talep" | "gorev" | "dosya" | "kisi" | "gecmis";
 
@@ -168,13 +168,15 @@ export function ClientPage({ me }: { me: Me }) {
         )}
         {tab === "gorev" && role !== "client" && <ClientTasksTab me={me} clientId={c.id} />}
         {tab === "kisi" && role === "admin" && <ClientUsersTab me={me} clientId={c.id} />}
+        {tab === "gecmis" && role === "admin" && (
+          <Card>
+            <AuditTable me={me} clientId={c.id} />
+          </Card>
+        )}
         {tab === "dosya" && (
           <Card>
             <FilesTable clientId={c.id} />
           </Card>
-        )}
-        {!["ozet", "hizmet", "borc", "talep", "gorev", "dosya", "kisi"].includes(tab) && (
-          <Placeholder title={tabs.find((x) => x[0] === tab)?.[1] ?? ""} />
         )}
       </div>
       <NewRequestDialog open={opening} me={me} clientId={c.id} onClose={() => setOpening(false)} />

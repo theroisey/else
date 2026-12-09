@@ -4,25 +4,7 @@ import type { Reminder } from "../../api/work";
 import { useWrite } from "../../api/money";
 import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
-import { fd, roleOf, short, useErrorToast } from "../common";
-
-/** `15 Ara 2026 10:00` for a UTC instant, in the office's timezone (the one it was entered in). */
-const when = (at: string, timeZone?: string) => {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(new Date(at))
-      .map((p) => [p.type, p.value]),
-  );
-  return `${fd(`${parts.year}-${parts.month}-${parts.day}`)} ${parts.hour}:${parts.minute}`;
-};
+import { roleOf, short, useErrorToast, when } from "../common";
 
 /**
  * Demo `remRows`. Deviation: a "Tamamlandı" checkbox for the owner or an admin, so a reminder

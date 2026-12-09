@@ -5,6 +5,7 @@ import { LoginPage } from "./auth/LoginPage";
 import { TasksPage } from "./pages/tasks/TasksPage";
 import { TodayPage } from "./pages/today/TodayPage";
 import { UsersPage } from "./pages/users/UsersPage";
+import { AuditPage } from "./pages/audit/AuditPage";
 import { Placeholder } from "./pages/Placeholder";
 import { ClientPage } from "./pages/clients/ClientPage";
 import { ClientsPage } from "./pages/clients/ClientsPage";
@@ -57,6 +58,8 @@ function content(page: string, id: string | undefined, me: Me, label: string) {
       return <TodayPage me={me} />;
     case "users":
       return <UsersPage me={me} />;
+    case "audit":
+      return <AuditPage me={me} />;
     default:
       return <Placeholder title={label} />;
   }

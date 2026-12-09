@@ -1,0 +1,63 @@
+/** Turkish sentence stem for each audit action; the row adds the subject and client. */
+export const ACTIONS: Record<string, string> = {
+  "auth.login": "Giriş yaptı",
+  "auth.logout": "Çıkış yaptı",
+  "charge.cancelled": "Borç iptal edildi",
+  "charge.created": "Elle borç eklendi",
+  "charge.generated": "Borç oluşturuldu",
+  "client.archived": "Müşteri arşivlendi",
+  "client.created": "Müşteri eklendi",
+  "client.restored": "Müşteri arşivden çıkarıldı",
+  "client.updated": "Müşteri güncellendi",
+  "expense.created": "Gider eklendi",
+  "expense.paid": "Gider ödendi",
+  "file.uploaded": "Dosya yüklendi",
+  "me.updated": "Profil güncellendi",
+  "partner_move.created": "Ortak hesap hareketi girildi",
+  "payment.created": "Ödeme kaydedildi",
+  "push.subscribed": "Bildirimler açıldı",
+  "push.unsubscribed": "Bildirimler kapatıldı",
+  "recurring.created": "Tekrarlayan görev eklendi",
+  "recurring.paused": "Tekrarlayan görev durduruldu",
+  "recurring.resumed": "Tekrarlayan görev sürdürüldü",
+  "refund.created": "İade kaydedildi",
+  "reminder.created": "Hatırlatıcı eklendi",
+  "reminder.done": "Hatırlatıcı tamamlandı",
+  "reminder.fired": "Hatırlatıcı zamanı geldi",
+  "request.approve": "Talep onaylandı",
+  "request.assign": "Talep atandı",
+  "request.auto_approved": "Talep kendiliğinden onaylandı",
+  "request.cancel": "Talep iptal edildi",
+  "request.created": "Talep açıldı",
+  "request.deliver": "Talep teslim edildi",
+  "request.handover": "Talep devredildi",
+  "request.messages": "Talebe mesaj yazıldı",
+  "request.revise": "Talep için düzeltme istendi",
+  "request.status": "Talep durumu değişti",
+  "service.created": "Hizmet eklendi",
+  "service.ended": "Hizmet sonlandırıldı",
+  "service.paused": "Hizmet durduruldu",
+  "service.price_changed": "Hizmet fiyatı değişti",
+  "service.resumed": "Hizmet sürdürüldü",
+  "settings.updated": "Ayarlar değişti",
+  "task.auto_done": "Görev talep tamamlanınca kapandı",
+  "task.created": "Görev eklendi",
+  "task.done": "Görev tamamlandı",
+  "task.generated": "Tekrarlayan görev oluştu",
+  "task.linked": "Görev talebe bağlandı",
+  "task.reopened": "Görev yeniden açıldı",
+  "user.activated": "Kullanıcı ilk kez giriş yaptı",
+  "user.disabled": "Kullanıcı kapatıldı",
+  "user.invited": "Kullanıcı davet edildi",
+  "user.updated": "Kullanıcı güncellendi",
+  "view_as.started": "Gözünden görmeye başladı",
+  "view_as.stopped": "Önizlemeden çıktı",
+};
+
+/** "Talep açıldı · #1004 · Alfa": label, subject, and the client when it adds something. */
+export function auditText(a: { action: string; subject: string | null; client_name: string | null }) {
+  const parts = [ACTIONS[a.action] ?? a.action];
+  if (a.subject) parts.push(a.subject);
+  if (a.client_name && a.client_name !== a.subject) parts.push(a.client_name);
+  return parts.join(" · ");
+}
