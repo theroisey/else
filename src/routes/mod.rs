@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod auth;
 pub mod charges;
 pub mod clients;
