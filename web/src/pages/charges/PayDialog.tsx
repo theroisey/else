@@ -8,6 +8,7 @@ import { Dialog } from "../../ui/Dialog";
 import { MoneyField, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { Cav, chargeTitle, short, todayIso, useErrorToast } from "../common";
+import { t } from "../../i18n";
 
 /**
  * Demo `A.pay` (one charge) and `A.newPay` (pick an open charge, oldest first).
@@ -46,16 +47,16 @@ export function PayDialog({
   }, [open, charge, freshId]);
 
   const submit = async () => {
-    if (!target) return toast("Açık borç bulunmuyor", faCircleExclamation);
+    if (!target) return toast(t("charge.noneOpen"), faCircleExclamation);
     const a = parseMinor(amount, exponentOf(target.currency));
-    if (a == null) return toast("Tutarı kontrol edin", faCircleExclamation);
-    if (a > BigInt(target.remaining)) return toast("Ödeme kalan tutarı aşamaz", faCircleExclamation);
+    if (a == null) return toast(t("err.amount_invalid"), faCircleExclamation);
+    if (a > BigInt(target.remaining)) return toast(t("err.exceeds_remaining"), faCircleExclamation);
     try {
       const out = await w.run(`/api/charges/${target.id}/payments`, { paid_on: date, amount: Number(a) });
       onClose();
-      toast(out.partner_id ? "Ödeme kaydedildi · ortağın kazancı güncellendi" : "Ödeme kaydedildi");
+      toast(out.partner_id ? t("charge.paidWithPartner") : t("act.payment.created"));
     } catch (e) {
-      if (e instanceof ApiError && e.code === "exceeds_remaining") return toast("Ödeme kalan tutarı aşamaz", faCircleExclamation);
+      if (e instanceof ApiError && e.code === "exceeds_remaining") return toast(t("err.exceeds_remaining"), faCircleExclamation);
       fail(e);
     }
   };
@@ -63,13 +64,13 @@ export function PayDialog({
   return (
     <Dialog
       open={open}
-      title="Ödeme gir"
+      title={t("today.enterPayment")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending} onClick={submit}>
-            Ödemeyi kaydet
+            {t("charge.savePayment")}
           </Button>
         </>
       }
@@ -86,11 +87,11 @@ export function PayDialog({
         </div>
       ) : (
         <SelectField
-          label="Borç"
+          label={t("charge.charge")}
           name="k"
           value={target?.id ?? ""}
           onChange={setPicked}
-          hint="En eski borç en üstte."
+          hint={t("charge.oldestFirst")}
           options={choices.map((c) => ({
             value: c.id,
             label: `${short(c.client_name)} · ${chargeTitle(c)} · ${formatMinor(c.remaining, c.currency)}`,
@@ -98,8 +99,13 @@ export function PayDialog({
         />
       )}
       <div className="grid2">
-        <MoneyField label={target && charge ? `Tutar (${target.currency})` : "Tutar"} value={amount} onChange={setAmount} required />
-        <TextField label="Ödeme tarihi" type="date" value={date} onChange={setDate} max={todayIso()} required />
+        <MoneyField
+          label={target && charge ? t("money.amountIn", { cur: target.currency }) : t("money.amount")}
+          value={amount}
+          onChange={setAmount}
+          required
+        />
+        <TextField label={t("charge.paidOn")} type="date" value={date} onChange={setDate} max={todayIso()} required />
       </div>
     </Dialog>
   );

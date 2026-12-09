@@ -9,6 +9,7 @@ import { ChargeDialog } from "./ChargeDialog";
 import { ChargesTable } from "./ChargesTable";
 import { NewChargeDialog } from "./NewChargeDialog";
 import { PayDialog } from "./PayDialog";
+import { t } from "../../i18n";
 
 /** Client page "Borç ve ödemeler" tab. */
 export function ClientChargesTab({ me, clientId }: { me: Me; clientId: string }) {
@@ -26,7 +27,7 @@ export function ClientChargesTab({ me, clientId }: { me: Me; clientId: string })
         <p className="below">
           <Button onClick={() => setAdding(true)}>
             <Icon icon={faPlus} />
-            Elle borç ekle
+            {t("charge.addManual")}
           </Button>
         </p>
       )}
@@ -41,14 +42,14 @@ export function ClientChargesTab({ me, clientId }: { me: Me; clientId: string })
   );
 }
 
-/** Client page header "Ödeme gir": pick one of this client's open charges. */
+/** Client page header t("today.enterPayment"): pick one of this client's open charges. */
 export function ClientPayButton({ clientId }: { clientId: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="pri" onClick={() => setOpen(true)}>
         <Icon icon={faPlus} />
-        Ödeme gir
+        {t("today.enterPayment")}
       </Button>
       <PayDialog open={open} clientId={clientId} onClose={() => setOpen(false)} />
     </>

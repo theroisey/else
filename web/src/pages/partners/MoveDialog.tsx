@@ -7,6 +7,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Choice, currencyOptions, MoneyField, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { todayIso, useErrorToast } from "../common";
+import { t } from "../../i18n";
 
 type Dir = "roisey_to_partner" | "partner_to_roisey";
 
@@ -29,7 +30,7 @@ export function MoveDialog({ open, partnerId, onClose }: { open: boolean; partne
   const chosen = partner || partners[0]?.id || "";
   const submit = async () => {
     const a = parseMinor(amount, exponentOf(currency));
-    if (a == null) return toast("Tutarı kontrol edin", faCircleExclamation);
+    if (a == null) return toast(t("err.amount_invalid"), faCircleExclamation);
     try {
       await w.run("/api/partner-moves", {
         partner_id: chosen,
@@ -40,7 +41,7 @@ export function MoveDialog({ open, partnerId, onClose }: { open: boolean; partne
         note: note.trim() || null,
       });
       onClose();
-      toast("Ödeme kaydedildi");
+      toast(t("act.payment.created"));
     } catch (e) {
       fail(e);
     }
@@ -48,34 +49,40 @@ export function MoveDialog({ open, partnerId, onClose }: { open: boolean; partne
   return (
     <Dialog
       open={open}
-      title="Hesap ödemesi"
-      sub="Roisey ile ortak arasındaki para hareketi."
+      title={t("partner.move")}
+      sub={t("partner.moveLead")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending} onClick={submit}>
-            Kaydet
+            {t("common.save")}
           </Button>
         </>
       }
     >
-      <SelectField label="Ortak" name="p" value={chosen} onChange={setPartner} options={partners.map((p) => ({ value: p.id, label: p.name }))} />
+      <SelectField
+        label={t("role.partner")}
+        name="p"
+        value={chosen}
+        onChange={setPartner}
+        options={partners.map((p) => ({ value: p.id, label: p.name }))}
+      />
       <Choice
-        label="Yön"
+        label={t("partner.direction")}
         name="dir"
         value={dir}
         onChange={setDir}
         options={[
-          ["roisey_to_partner", "Roisey → ortak"],
-          ["partner_to_roisey", "Ortak → Roisey"],
+          ["roisey_to_partner", t("partner.toPartner")],
+          ["partner_to_roisey", t("partner.toRoisey")],
         ]}
       />
       <div className="grid2">
-        <MoneyField label="Tutar" value={amount} onChange={setAmount} required />
+        <MoneyField label={t("money.amount")} value={amount} onChange={setAmount} required />
         <SelectField label="Para birimi" name="cur" value={currency} onChange={setCurrency} options={currencyOptions(SELECTABLE)} />
       </div>
-      <TextField label="Tarih" type="date" value={date} onChange={setDate} max={todayIso()} />
+      <TextField label={t("common.date")} type="date" value={date} onChange={setDate} max={todayIso()} />
       <TextField label="Not" value={note} onChange={setNote} />
     </Dialog>
   );

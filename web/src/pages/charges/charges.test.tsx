@@ -110,3 +110,24 @@ describe("ChargeDialog", () => {
     expect(screen.queryByRole("button", { name: /Ödeme gir/ })).toBeNull();
   });
 });
+
+describe("ChargesPage in German", () => {
+  it("renders headings, filters and amounts in de", async () => {
+    const { setLocale } = await import("../../i18n");
+    setLocale("de");
+    try {
+      mockApi({
+        "GET /api/charges?status=open": { rows: [charge], remaining: [{ currency: "EUR", amount: 600000 }] },
+        "GET /api/clients": [],
+      });
+      renderAt("/charges", "/charges", <ChargesPage me={meAs("admin")} />);
+      expect(await screen.findByRole("heading", { name: "Forderungen und Zahlungen" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Zahlung erfassen" })).toBeInTheDocument();
+      expect((await screen.findAllByText(/6\.000,00\s€/)).length).toBeGreaterThan(0);
+      const text = [...document.querySelectorAll("body *")].filter((e) => !e.children.length).map((e) => e.textContent).join(" | ");
+      expect(text.replace(/Alfa Kozmetik|Alfa|Ek tasarım/g, "")).not.toMatch(/[çğıöşüÇĞİÖŞÜ]|Tutar|Kalan|Durum|Vade/);
+    } finally {
+      setLocale("tr");
+    }
+  });
+});

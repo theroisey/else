@@ -6,9 +6,22 @@ import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { currencyOptions, MoneyField, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
+import { t, type Key } from "../../i18n";
 import { short, todayIso, useErrorToast } from "../common";
 
-const CATEGORIES = ["Altyapı", "Yazılım", "Ofis", "Prodüksiyon", "Diğer"];
+/** Stored category values (data, kept as written) and their dictionary keys. */
+export const CATEGORIES: [string, Key][] = [
+  ["Altyapı", "expense.cat.infra"], // i18n-data
+  ["Yazılım", "expense.cat.software"], // i18n-data
+  ["Ofis", "expense.cat.office"], // i18n-data
+  ["Prodüksiyon", "expense.cat.production"], // i18n-data
+  ["Diğer", "expense.cat.other"], // i18n-data
+];
+/** The category in the active locale; one not in the list is shown as stored. */
+export const categoryLabel = (c: string) => {
+  const k = CATEGORIES.find(([v]) => v === c)?.[1];
+  return k ? t(k) : c;
+};
 
 /** Demo `A.newExpense`. */
 export function NewExpenseDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -17,7 +30,7 @@ export function NewExpenseDialog({ open, onClose }: { open: boolean; onClose: ()
   const fail = useErrorToast();
   const w = useWrite<object, Expense>("POST");
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [category, setCategory] = useState(CATEGORIES[0][0]);
   const [client, setClient] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("TRY");
@@ -29,8 +42,8 @@ export function NewExpenseDialog({ open, onClose }: { open: boolean; onClose: ()
   }, [open, freshId]);
   const submit = async () => {
     const a = parseMinor(amount, exponentOf(currency));
-    if (!title.trim()) return toast("Gideri yazın", faCircleExclamation);
-    if (a == null) return toast("Tutarı kontrol edin", faCircleExclamation);
+    if (!title.trim()) return toast(t("expense.titleRequired"), faCircleExclamation);
+    if (a == null) return toast(t("err.amount_invalid"), faCircleExclamation);
     try {
       await w.run("/api/expenses", {
         title: title.trim(),
@@ -42,7 +55,7 @@ export function NewExpenseDialog({ open, onClose }: { open: boolean; onClose: ()
         paid,
       });
       onClose();
-      toast("Gider kaydedildi");
+      toast(t("expense.saved"));
     } catch (e) {
       fail(e);
     }
@@ -50,34 +63,40 @@ export function NewExpenseDialog({ open, onClose }: { open: boolean; onClose: ()
   return (
     <Dialog
       open={open}
-      title="Yeni gider"
+      title={t("expense.new")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending} onClick={submit}>
-            Gideri kaydet
+            {t("expense.save")}
           </Button>
         </>
       }
     >
-      <TextField label="Gider" value={title} onChange={setTitle} required placeholder="Örneğin sunucu kirası" />
+      <TextField label={t("expense.expense")} value={title} onChange={setTitle} required placeholder={t("expense.placeholder")} />
       <div className="grid2">
-        <SelectField label="Kategori" name="k" value={category} onChange={setCategory} options={CATEGORIES.map((c) => ({ value: c, label: c }))} />
         <SelectField
-          label="Müşteri"
+          label={t("expense.category")}
+          name="k"
+          value={category}
+          onChange={setCategory}
+          options={CATEGORIES.map(([value, key]) => ({ value, label: t(key) }))}
+        />
+        <SelectField
+          label={t("role.client")}
           name="c"
           value={client}
           onChange={setClient}
-          options={[{ value: "", label: "Şirket içi" }, ...clients.map((c) => ({ value: c.id, label: short(c.name) }))]}
+          options={[{ value: "", label: t("expense.internal") }, ...clients.map((c) => ({ value: c.id, label: short(c.name) }))]}
         />
-        <MoneyField label="Tutar" value={amount} onChange={setAmount} required />
-        <SelectField label="Para birimi" name="cur" value={currency} onChange={setCurrency} options={currencyOptions(SELECTABLE)} />
-        <TextField label="Tarih" type="date" value={date} onChange={setDate} />
+        <MoneyField label={t("money.amount")} value={amount} onChange={setAmount} required />
+        <SelectField label={t("money.currency")} name="cur" value={currency} onChange={setCurrency} options={currencyOptions(SELECTABLE)} />
+        <TextField label={t("common.date")} type="date" value={date} onChange={setDate} />
       </div>
       <label className="cellu paid-toggle">
         <input type="checkbox" className="chk" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
-        Ödendi
+        {t("charge.paid")}
       </label>
     </Dialog>
   );

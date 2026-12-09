@@ -8,6 +8,7 @@ import { MoneyField, TextField } from "../../ui/Form";
 import { Icon } from "../../ui/Icon";
 import { useToast } from "../../ui/Toast";
 import { addMonths, Cav, fd, monthStart, todayIso, useErrorToast } from "../common";
+import { t } from "../../i18n";
 
 /** Demo `A.svc`: price history, a new price from a month's 1st, pause, resume and end. */
 export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -29,16 +30,21 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
       setShare("");
     }
   }, [id, fresh, freshStatus]);
-  if (!s) return <Dialog open={false} title="" onClose={onClose}>{null}</Dialog>;
+  if (!s)
+    return (
+      <Dialog open={false} title="" onClose={onClose}>
+        {null}
+      </Dialog>
+    );
   const cur = s.current;
   const exp = exponentOf(cur.currency);
   const hasPartner = !!cur.partner_id;
 
   const savePrice = async () => {
     const a = parseMinor(amount, exp);
-    if (a == null) return toast("Yeni tutarı yazın", faCircleExclamation);
+    if (a == null) return toast(t("service.newAmountRequired"), faCircleExclamation);
     const sh = hasPartner && share.trim() ? parseShare(share, exp) : undefined;
-    if (sh === null || (sh !== undefined && sh > a)) return toast("Pay, tutarı aşamaz", faCircleExclamation);
+    if (sh === null || (sh !== undefined && sh > a)) return toast(t("service.shareExceeds"), faCircleExclamation);
     try {
       await price.run(`/api/services/${s.id}/terms`, {
         effective_from: s.frequency === "monthly" ? monthStart(from) : from,
@@ -46,7 +52,7 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
         ...(sh !== undefined ? { partner_share: Number(sh) } : {}),
       });
       onClose();
-      toast("Yeni fiyat kaydedildi");
+      toast(t("service.priceSaved"));
     } catch (e) {
       fail(e);
     }
@@ -74,24 +80,29 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
         <>
           {s.status === "active" && (
             <>
-              <Button variant="ghost" className="danger" disabled={status.pending} onClick={() => setStatus("ended", "Hizmet sonlandırıldı")}>
-                Sonlandır
+              <Button
+                variant="ghost"
+                className="danger"
+                disabled={status.pending}
+                onClick={() => setStatus("ended", t("act.service.ended"))}
+              >
+                {t("service.end")}
               </Button>
-              <Button disabled={status.pending} onClick={() => setStatus("paused", "Hizmet duraklatıldı; yeni borç oluşmayacak")}>
+              <Button disabled={status.pending} onClick={() => setStatus("paused", t("service.pausedToast"))}>
                 <Icon icon={faPause} />
-                Duraklat
+                {t("service.pause")}
               </Button>
             </>
           )}
           {s.status === "paused" && (
-            <Button disabled={status.pending} onClick={() => setStatus("active", "Hizmet devam ediyor")}>
+            <Button disabled={status.pending} onClick={() => setStatus("active", t("service.resumedToast"))}>
               <Icon icon={faPlay} />
-              Devam ettir
+              {t("service.resume")}
             </Button>
           )}
           {s.status !== "ended" && (
             <Button variant="pri" disabled={price.pending} onClick={savePrice}>
-              Fiyatı kaydet
+              {t("service.savePrice")}
             </Button>
           )}
         </>
@@ -106,12 +117,12 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
       </div>
       <div className="card flat">
         <header className="ch">
-          <h2>Fiyat geçmişi</h2>
+          <h2>{t("service.priceHistory")}</h2>
         </header>
         <ul className="rows">
           {(s.terms ?? []).map((h) => (
             <li key={h.effective_from}>
-              <span className="muted strong">{fd(h.effective_from)} itibarıyla</span>
+              <span className="muted strong">{t("service.asOf", { date: fd(h.effective_from) })}</span>
               <b className="num">
                 {formatMinor(h.amount, h.currency)}
                 {h.partner_id ? <span className="muted strong"> · pay {formatMinor(h.partner_share ?? 0, h.currency)}</span> : null}
@@ -123,13 +134,13 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
       {s.status !== "ended" && (
         <>
           <div className="grid2">
-            <MoneyField label="Yeni tutar" value={amount} onChange={setAmount} />
-            <TextField label="Geçerlilik" type="date" value={from} onChange={setFrom} min={todayIso()} />
-            {hasPartner && <MoneyField label="Ortağın yeni payı" value={share} onChange={setShare} />}
+            <MoneyField label={t("service.newAmount")} value={amount} onChange={setAmount} />
+            <TextField label={t("service.effective")} type="date" value={from} onChange={setFrom} min={todayIso()} />
+            {hasPartner && <MoneyField label={t("service.newShare")} value={share} onChange={setShare} />}
           </div>
           <p className="note">
             <Icon icon={faCircleInfo} />
-            <span>Geçmiş borçlar değişmez. Yeni fiyat seçilen ayın 1’inden itibaren uygulanır.</span>
+            <span>{t("service.priceNote")}</span>
           </p>
         </>
       )}

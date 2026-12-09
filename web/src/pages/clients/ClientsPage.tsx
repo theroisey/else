@@ -12,6 +12,7 @@ import { TextField } from "../../ui/Form";
 import { Icon } from "../../ui/Icon";
 import { useToast } from "../../ui/Toast";
 import { Av, Card, Cav, Head, roleOf, useErrorToast } from "../common";
+import { t } from "../../i18n";
 
 /** Demo `P.clients`. */
 export function ClientsPage({ me }: { me: Me }) {
@@ -20,14 +21,14 @@ export function ClientsPage({ me }: { me: Me }) {
   const { data: clients = [] } = useClients();
   const { data: services = [] } = useServices();
   const [adding, setAdding] = useState(false);
-  const sub = role === "partner" ? "Ortak olduğunuz hizmetlerin müşterileri." : `${clients.length} müşteri`;
+  const sub = role === "partner" ? t("client.partnerLead") : t("client.count", { n: clients.length });
   return (
     <>
-      <Head title={role === "admin" ? "Müşteriler" : "Müşterilerim"} sub={sub}>
+      <Head title={role === "admin" ? t("nav.clients") : t("nav.myClients")} sub={sub}>
         {role === "admin" && (
           <Button variant="pri" onClick={() => setAdding(true)}>
             <Icon icon={faPlus} />
-            Yeni müşteri
+            {t("client.new")}
           </Button>
         )}
       </Head>
@@ -37,23 +38,29 @@ export function ClientsPage({ me }: { me: Me }) {
             <table className="stack">
               <thead>
                 <tr>
-                  <th>Ticari unvan</th>
-                  <th>Hizmetler</th>
-                  {role === "admin" && <th>Ortak</th>}
-                  <th className="num">Açık bakiye</th>
-                  <th>Durum</th>
-                  <th className="num">Açık talep</th>
+                  <th>{t("client.name")}</th>
+                  <th>{t("nav.services")}</th>
+                  {role === "admin" && <th>{t("role.partner")}</th>}
+                  <th className="num">{t("today.openBalance")}</th>
+                  <th>{t("common.status")}</th>
+                  <th className="num">{t("client.openRequestsCol")}</th>
                 </tr>
               </thead>
               <tbody>
                 {clients.map((c) => (
-                  <Row key={c.id} c={c} admin={role === "admin"} services={services.filter((s) => s.client_id === c.id)} onOpen={() => nav(`/clients/${c.id}`)} />
+                  <Row
+                    key={c.id}
+                    c={c}
+                    admin={role === "admin"}
+                    services={services.filter((s) => s.client_id === c.id)}
+                    onOpen={() => nav(`/clients/${c.id}`)}
+                  />
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <Empty icon={faBuilding}>Müşteri yok.</Empty>
+          <Empty icon={faBuilding}>{t("client.none")}</Empty>
         )}
       </Card>
       {role === "admin" && <NewClientDialog open={adding} onClose={() => setAdding(false)} />}
@@ -81,11 +88,11 @@ function Row({
           <b>{c.name}</b>
         </span>
       </td>
-      <td data-l="Hizmetler" className="muted">
+      <td data-l={t("nav.services")} className="muted">
         {services.length} hizmet
       </td>
       {admin && (
-        <td data-l="Ortak">
+        <td data-l={t("role.partner")}>
           {partners.length ? (
             <span className="cellu">
               {partners.map((p) => (
@@ -98,23 +105,23 @@ function Row({
           )}
         </td>
       )}
-      <td className="num" data-l="Açık bakiye">
+      <td className="num" data-l={t("today.openBalance")}>
         <b>
           <CurrencyText totals={c.open} />
         </b>
       </td>
-      <td data-l="Durum">
+      <td data-l={t("common.status")}>
         {c.archived ? (
-          <Badge>Arşivde</Badge>
+          <Badge>{t("client.archived")}</Badge>
         ) : c.overdue.length ? (
-          <Badge tone="da">Gecikme var</Badge>
+          <Badge tone="da">{t("client.late")}</Badge>
         ) : services.some((s) => s.status === "active") ? (
-          <Badge tone="ok">Düzenli</Badge>
+          <Badge tone="ok">{t("client.regular")}</Badge>
         ) : (
-          <Badge>Pasif</Badge>
+          <Badge>{t("client.inactive")}</Badge>
         )}
       </td>
-      <td className="num" data-l="Açık talep">
+      <td className="num" data-l={t("client.openRequestsCol")}>
         {c.open_requests || <span className="muted">—</span>}
       </td>
     </tr>
@@ -134,7 +141,7 @@ export function NewClientDialog({ open, onClose, client }: { open: boolean; onCl
       onClose();
       if (client) toast("Kaydedildi");
       else {
-        toast("Müşteri eklendi");
+        toast(t("act.client.created"));
         nav(`/clients/${out.id}`);
       }
     } catch (e) {
@@ -144,18 +151,18 @@ export function NewClientDialog({ open, onClose, client }: { open: boolean; onCl
   return (
     <Dialog
       open={open}
-      title={client ? "Müşteriyi düzenle" : "Yeni müşteri"}
+      title={client ? t("client.edit") : t("client.new")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending} onClick={submit}>
-            {client ? "Kaydet" : "Müşteriyi ekle"}
+            {client ? t("common.save") : t("client.add")}
           </Button>
         </>
       }
     >
-      <TextField label="Ticari unvan" value={name} onChange={setName} required placeholder="Örneğin Lumen Kozmetik Tic. Ltd. Şti." />
+      <TextField label={t("client.name")} value={name} onChange={setName} required placeholder={t("client.namePlaceholder")} />
     </Dialog>
   );
 }

@@ -8,6 +8,7 @@ import { Icon } from "../../ui/Icon";
 import { MoneyField, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { Cav, chargeTitle, fd, todayIso, useErrorToast } from "../common";
+import { t } from "../../i18n";
 
 /** Demo `A.refund`. A refund belongs to one payment; the newest refundable payment is preselected. */
 export function RefundDialog({ charge, onClose }: { charge: Charge | null; onClose: () => void }) {
@@ -38,18 +39,23 @@ export function RefundDialog({ charge, onClose }: { charge: Charge | null; onClo
       setPicked("");
     }
   }, [charge, freshId]);
-  if (!charge) return <Dialog open={false} title="" onClose={onClose}>{null}</Dialog>;
+  if (!charge)
+    return (
+      <Dialog open={false} title="" onClose={onClose}>
+        {null}
+      </Dialog>
+    );
   const payment = payments.find((p) => p.id === picked) ?? payments[0];
 
   const submit = async () => {
-    if (!payment) return toast("İade edilecek ödeme yok", faCircleExclamation);
+    if (!payment) return toast(t("charge.nothingToRefund"), faCircleExclamation);
     const a = parseMinor(amount, exponentOf(charge.currency));
-    if (a == null || a > BigInt(payment.left)) return toast("İade, ödenen tutarı aşamaz", faCircleExclamation);
-    if (!reason.trim()) return toast("İade sebebini yazın", faCircleExclamation);
+    if (a == null || a > BigInt(payment.left)) return toast(t("err.exceeds_payment"), faCircleExclamation);
+    if (!reason.trim()) return toast(t("err.reason_required"), faCircleExclamation);
     try {
       await w.run(`/api/payments/${payment.id}/refunds`, { refunded_on: date, amount: Number(a), reason: reason.trim() });
       onClose();
-      toast("İade kaydedildi", faRotateLeft);
+      toast(t("act.refund.created"), faRotateLeft);
     } catch (e) {
       fail(e);
     }
@@ -58,13 +64,13 @@ export function RefundDialog({ charge, onClose }: { charge: Charge | null; onClo
   return (
     <Dialog
       open
-      title="İade gir"
+      title={t("charge.enterRefund")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending} onClick={submit}>
-            İadeyi kaydet
+            {t("charge.saveRefund")}
           </Button>
         </>
       }
@@ -78,7 +84,7 @@ export function RefundDialog({ charge, onClose }: { charge: Charge | null; onClo
       </div>
       {payments.length > 1 && (
         <SelectField
-          label="Ödeme"
+          label={t("charge.payment")}
           name="p"
           value={payment?.id ?? ""}
           onChange={setPicked}
@@ -86,13 +92,13 @@ export function RefundDialog({ charge, onClose }: { charge: Charge | null; onClo
         />
       )}
       <div className="grid2">
-        <MoneyField label="İade tutarı" value={amount} onChange={setAmount} required />
-        <TextField label="Tarih" type="date" value={date} onChange={setDate} max={todayIso()} />
+        <MoneyField label={t("charge.refundAmount")} value={amount} onChange={setAmount} required />
+        <TextField label={t("common.date")} type="date" value={date} onChange={setDate} max={todayIso()} />
       </div>
-      <TextField label="Sebep" value={reason} onChange={setReason} required />
+      <TextField label={t("charge.reason")} value={reason} onChange={setReason} required />
       <p className="note">
         <Icon icon={faCircleInfo} />
-        <span>İade, ortağın kazancından da kendiliğinden düşülür.</span>
+        <span>{t("charge.refundNote")}</span>
       </p>
     </Dialog>
   );

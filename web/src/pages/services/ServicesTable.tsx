@@ -5,6 +5,7 @@ import { formatMinor } from "../../money";
 import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
 import { Av, fd, ServiceBadge, short } from "../common";
+import { t } from "../../i18n";
 
 /** Demo `svcTable`. */
 export function ServicesTable({
@@ -18,23 +19,23 @@ export function ServicesTable({
   showClient?: boolean;
   onManage: (id: string) => void;
 }) {
-  if (!list.length) return <Empty icon={faLayerGroup}>Hizmet bulunmuyor.</Empty>;
+  if (!list.length) return <Empty icon={faLayerGroup}>{t("service.none")}</Empty>;
   return (
     <div className="tw">
       <table className="stack">
         <thead>
           <tr>
-            {showClient && <th>Müşteri</th>}
-            <th>Hizmet</th>
-            <th className="num">Tutar</th>
+            {showClient && <th>{t("role.client")}</th>}
+            <th>{t("service.service")}</th>
+            <th className="num">{t("money.amount")}</th>
             {role !== "client" && (
               <>
-                <th>Ortak</th>
+                <th>{t("role.partner")}</th>
                 <th className="num">Pay</th>
               </>
             )}
-            <th>Başlangıç</th>
-            <th>Durum</th>
+            <th>{t("service.start")}</th>
+            <th>{t("common.status")}</th>
             {role === "admin" && <th />}
           </tr>
         </thead>
@@ -42,20 +43,20 @@ export function ServicesTable({
           {list.map((s) => (
             <tr key={s.id}>
               {showClient && (
-                <td data-l="Müşteri">
+                <td data-l={t("role.client")}>
                   <b>{short(s.client_name)}</b>
                 </td>
               )}
-              <td data-l="Hizmet">
+              <td data-l={t("service.service")}>
                 {s.name}
-                <div className="sub">{s.frequency === "monthly" ? "Aylık" : "Tek seferlik"}</div>
+                <div className="sub">{s.frequency === "monthly" ? t("service.monthly") : t("service.once")}</div>
               </td>
-              <td className="num" data-l="Tutar">
+              <td className="num" data-l={t("money.amount")}>
                 <b>{formatMinor(s.current.amount, s.current.currency)}</b>
               </td>
               {role !== "client" && (
                 <>
-                  <td data-l="Ortak">
+                  <td data-l={t("role.partner")}>
                     {s.current.partner_name ? (
                       <span className="cellu">
                         <Av name={s.current.partner_name} role="partner" sm />
@@ -66,20 +67,24 @@ export function ServicesTable({
                     )}
                   </td>
                   <td className="num" data-l="Pay">
-                    {s.current.partner_name ? formatMinor(s.current.partner_share ?? 0, s.current.currency) : <span className="muted">—</span>}
+                    {s.current.partner_name ? (
+                      formatMinor(s.current.partner_share ?? 0, s.current.currency)
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
                   </td>
                 </>
               )}
-              <td data-l="Başlangıç" className="nw">
+              <td data-l={t("service.start")} className="nw">
                 {fd(s.start_date)}
               </td>
-              <td data-l="Durum">
+              <td data-l={t("common.status")}>
                 <ServiceBadge status={s.status} />
               </td>
               {role === "admin" && (
                 <td className="num">
                   <Button size="sm" onClick={() => onManage(s.id)}>
-                    Yönet
+                    {t("service.manage")}
                   </Button>
                 </td>
               )}

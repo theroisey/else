@@ -9,6 +9,7 @@ import { Card, fd, Head, roleOf, ServiceBadge } from "../common";
 import { NewServiceDialog } from "./NewServiceDialog";
 import { ServiceDialog } from "./ServiceDialog";
 import { ServicesTable } from "./ServicesTable";
+import { t } from "../../i18n";
 
 /** Demo `P.services`: a table for admins and partners, cards for clients. */
 export function ServicesPage({ me }: { me: Me }) {
@@ -19,7 +20,7 @@ export function ServicesPage({ me }: { me: Me }) {
   if (role === "client") {
     return (
       <>
-        <Head title="Hizmetlerim" sub="Roisey’den aldığınız hizmetler." />
+        <Head title={t("nav.myServices")} sub={t("service.clientLead")} />
         <div className="svcs">
           {list.map((s) => (
             <div className="svc" key={s.id}>
@@ -37,7 +38,7 @@ export function ServicesPage({ me }: { me: Me }) {
                 <small>{s.frequency === "monthly" ? "/ ay" : ""}</small>
               </div>
               <div className="ft">
-                <span>{s.next_charge_date && s.frequency === "monthly" ? "Sonraki borç" : "Borç tarihi"}</span>
+                <span>{s.next_charge_date && s.frequency === "monthly" ? t("service.nextCharge") : t("service.chargeDate")}</span>
                 <b className="ink">{fd(s.next_charge_date ?? s.start_date)}</b>
               </div>
             </div>
@@ -48,11 +49,11 @@ export function ServicesPage({ me }: { me: Me }) {
   }
   return (
     <>
-      <Head title="Hizmetler" sub="Her hizmet aylık ya da tek seferlik borç üretir. Fiyat değişikliği geçmiş borçlara dokunmaz.">
+      <Head title={t("nav.services")} sub={t("service.lead")}>
         {role === "admin" && (
           <Button variant="pri" onClick={() => setAdding(true)}>
             <Icon icon={faPlus} />
-            Yeni hizmet
+            {t("service.new")}
           </Button>
         )}
       </Head>
