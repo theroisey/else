@@ -5,6 +5,7 @@ pub mod currencies;
 pub mod expenses;
 pub mod files;
 pub mod me;
+pub mod notifications;
 pub mod partners;
 pub mod services;
 pub mod users;

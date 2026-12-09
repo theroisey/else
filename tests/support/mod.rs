@@ -439,3 +439,33 @@ pub async fn text(state: &AppState, sql: &'static str) -> String {
         .await
         .unwrap()
 }
+
+/// Inserts a request row directly (no thread). Returns (id, number).
+pub async fn insert_request(
+    state: &AppState,
+    client_id: &str,
+    target: &str,
+    partner_id: Option<&str>,
+    opened_by: Option<&str>,
+) -> (String, i64) {
+    let (client_id, target) = (client_id.to_owned(), target.to_owned());
+    let (partner_id, opened_by) = (partner_id.map(str::to_owned), opened_by.map(str::to_owned));
+    state
+        .db
+        .write(move |tx| {
+            let id = uuid::Uuid::new_v4().to_string();
+            let number: i64 = tx.query_row(
+                "SELECT COALESCE(MAX(number) + 1, 1000) FROM requests",
+                [],
+                |r| r.get(0),
+            )?;
+            tx.execute(
+                "INSERT INTO requests(id, number, client_id, opened_by, target, partner_id, assignee_id, title, type)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 'Talep', 'bug')",
+                rusqlite::params![id, number, client_id, opened_by, target, partner_id],
+            )?;
+            Ok::<_, DbError>((id, number))
+        })
+        .await
+        .unwrap()
+}

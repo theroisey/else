@@ -10,4 +10,5 @@ pub mod error;
 pub mod files;
 pub mod idempotency;
 pub mod jobs;
+pub mod notify;
 pub mod routes;
