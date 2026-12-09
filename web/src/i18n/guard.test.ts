@@ -50,6 +50,10 @@ export function uiText(src: string): string[] {
     const s = m[1].trim();
     if (/\p{L}{2}/u.test(s) && !/[=;()&|]|\b(export|function|const|return|import|type|extends)\b/.test(s) && !BRAND.test(s)) out.push(s);
   }
+  // Capitalised words picked by a ternary or fallback inside JSX: `? "Pause" :`, `: "Resume"}`, `|| "None"`.
+  for (const m of code.matchAll(/(?:[?:]|\|\||\?\?)\s*"(\p{Lu}\p{Ll}[^"]*)"\s*(?=[:})])/gu)) {
+    if (!BRAND.test(m[1])) out.push(m[1]);
+  }
   for (const m of code.matchAll(/\b(?:label|title|hint|placeholder|sub|empty|aria-label|alt|data-l)=\{?"([^"]*\p{L}{2}[^"]*)"/gu)) {
     if (!BRAND.test(m[1])) out.push(m[1]);
   }
@@ -73,6 +77,7 @@ describe("i18n guard", () => {
 
   it("finds UI text in any language", () => {
     expect(uiText('<b>Revizyon iste</b><X label="Not" />{n} paid<i>{t("k")}</i><b>ELSE</b>')).toEqual(["Revizyon iste", "paid", "Not"]);
+    expect(uiText('<b>{on ? "Durdur" : t("x")}</b><i>{x || "Hiçbiri"}</i>{a ? "ok" : "da"}')).toEqual(["Durdur", "Hiçbiri"]);
   });
 
   it("no JSX text or literal UI attribute in TSX", () => {

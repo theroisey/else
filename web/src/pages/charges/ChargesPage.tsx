@@ -41,7 +41,7 @@ function AdminCharges({ me }: { me: Me }) {
   const [adding, setAdding] = useState(false);
   const admin = roleOf(me) === "admin";
   const rows = data?.rows ?? [];
-  const remaining = (data?.remaining ?? []).map((t) => formatMinor(t.amount, t.currency)).join("  ·  ") || "—";
+  const remaining = (data?.remaining ?? []).map((x) => formatMinor(x.amount, x.currency)).join("  ·  ") || "—";
   return (
     <>
       <Head title={t("nav.charges")} sub={t("charge.lead")}>
@@ -119,7 +119,7 @@ function ClientCharges({ me }: { me: Me }) {
         </Kpi>
       </div>
       <div className="stackv">
-        <Card title={t("charge.charges")}>
+        <Card title={t("charge.clientCharges")}>
           <ChargesTable list={rows} showClient={false} onOpen={(c) => setOpen(c.id)} />
         </Card>
         <Card title={t("charge.history")}>
@@ -129,7 +129,7 @@ function ClientCharges({ me }: { me: Me }) {
                 <thead>
                   <tr>
                     <th>{t("common.date")}</th>
-                    <th>{t("charge.charge")}</th>
+                    <th>{t("charge.clientCharge")}</th>
                     <th className="num">{t("money.amount")}</th>
                   </tr>
                 </thead>
@@ -139,7 +139,7 @@ function ClientCharges({ me }: { me: Me }) {
                       <td data-l={t("common.date")} className="nw">
                         {fd(h.date)}
                       </td>
-                      <td data-l={t("charge.charge")}>
+                      <td data-l={t("charge.clientCharge")}>
                         {chargeTitle({ description: h.description, period: null })}{" "}
                         {h.kind === "refund" && <Badge tone="wa">{t("charge.refund")}</Badge>}
                       </td>

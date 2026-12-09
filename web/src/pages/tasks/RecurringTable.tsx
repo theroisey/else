@@ -48,7 +48,7 @@ export function RecurringTable({ list, me }: { list: Recurring[]; me: Me }) {
               <td className="num">
                 {(admin || g.assignee_id === me.id) && !readOnly && (
                   <Button size="sm" onClick={() => w.run(`/api/recurring/${g.id}/active`, { active: !g.active }).catch(fail)}>
-                    {g.active ? "Durdur" : t("service.resume")}
+                    {g.active ? t("task.pause") : t("task.resume")}
                   </Button>
                 )}
               </td>

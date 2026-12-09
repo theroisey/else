@@ -116,7 +116,7 @@ export function LoginPage() {
                     className="oi"
                     inputMode="numeric"
                     maxLength={1}
-                    aria-label={`${i + 1}${t("login.digit")}`}
+                    aria-label={t("login.digitN", { n: i + 1 })}
                     autoComplete={i === 0 ? "one-time-code" : "off"}
                     value={d}
                     onChange={(e) => setDigit(i, e.target.value)}

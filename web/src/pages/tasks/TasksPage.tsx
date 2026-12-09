@@ -31,10 +31,7 @@ export function TasksPage({ me }: { me: Me }) {
   const role = roleOf(me);
   return (
     <>
-      <Head
-        title={t("nav.tasks")}
-        sub={role === "partner" ? t("task.leadPartner") : t("task.leadAdmin")}
-      >
+      <Head title={t("nav.tasks")} sub={role === "partner" ? t("task.leadPartner") : t("task.leadAdmin")}>
         {!me.view_as && (
           <Button variant="pri" onClick={() => setAdding(tab)}>
             <Icon icon={faPlus} />
@@ -42,7 +39,11 @@ export function TasksPage({ me }: { me: Me }) {
           </Button>
         )}
       </Head>
-      <Seg items={TABS.map(([id, key]) => [id, t(key)] as [Tab, string])} value={tab} onChange={(x) => setParams(x === "tasks" ? {} : { t: x }, { replace: true })} />
+      <Seg
+        items={TABS.map(([id, key]) => [id, t(key)] as [Tab, string])}
+        value={tab}
+        onChange={(x) => setParams(x === "tasks" ? {} : { t: x }, { replace: true })}
+      />
       {tab === "tasks" && <TaskGroups me={me} />}
       {tab === "rem" && <Reminders me={me} />}
       {tab === "rec" && <RecurringList me={me} />}

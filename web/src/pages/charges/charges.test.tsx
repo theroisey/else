@@ -124,7 +124,10 @@ describe("ChargesPage in German", () => {
       expect(await screen.findByRole("heading", { name: "Forderungen und Zahlungen" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Zahlung erfassen" })).toBeInTheDocument();
       expect((await screen.findAllByText(/6\.000,00\s€/)).length).toBeGreaterThan(0);
-      const text = [...document.querySelectorAll("body *")].filter((e) => !e.children.length).map((e) => e.textContent).join(" | ");
+      const text = [...document.querySelectorAll("body *")]
+        .filter((e) => !e.children.length)
+        .map((e) => e.textContent)
+        .join(" | ");
       expect(text.replace(/Alfa Kozmetik|Alfa|Ek tasarım/g, "")).not.toMatch(/[çğıöşüÇĞİÖŞÜ]|Tutar|Kalan|Durum|Vade/);
     } finally {
       setLocale("tr");

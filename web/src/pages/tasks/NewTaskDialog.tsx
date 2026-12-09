@@ -25,7 +25,7 @@ export function NewTaskDialog({ open, me, clientId = "", onClose }: { open: bool
   useEffect(() => {
     if (open) freshId();
   }, [open, freshId]);
-  const groups = [...new Set(tasks.map((t) => t.group))];
+  const groups = [...new Set(tasks.map((x) => x.group))];
   const submit = async () => {
     try {
       await w.run("/api/tasks", {

@@ -52,7 +52,11 @@ export function TaskRows({ list, me }: { list: Task[]; me: Me }) {
             </div>
             {task.due_date && (
               <span className={`small nw ${late ? "neg" : "muted"}`} style={{ fontWeight: 600 }}>
-                {task.due_date === today ? t("task.today") : late ? t("task.daysLate", { n: daysBetween(task.due_date, today) }) : fd(task.due_date)}
+                {task.due_date === today
+                  ? t("task.today")
+                  : late
+                    ? t("task.daysLate", { n: daysBetween(task.due_date, today) })
+                    : fd(task.due_date)}
               </span>
             )}
           </li>

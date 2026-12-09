@@ -19,7 +19,7 @@ export function ServicesTable({
   showClient?: boolean;
   onManage: (id: string) => void;
 }) {
-  if (!list.length) return <Empty icon={faLayerGroup}>{t("service.none")}</Empty>;
+  if (!list.length) return <Empty icon={faLayerGroup}>{t("service.noneTable")}</Empty>;
   return (
     <div className="tw">
       <table className="stack">

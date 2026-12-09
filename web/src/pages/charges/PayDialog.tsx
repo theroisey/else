@@ -81,7 +81,8 @@ export function PayDialog({
           <div className="subj-t">
             <div className="t">{chargeTitle(charge)}</div>
             <div className="d">
-              {short(charge.client_name)} · {t("charge.remainingLower")} <b className="ink">{formatMinor(charge.remaining, charge.currency)}</b>
+              {short(charge.client_name)} · {t("charge.remainingLower")}{" "}
+              <b className="ink">{formatMinor(charge.remaining, charge.currency)}</b>
             </div>
           </div>
         </div>

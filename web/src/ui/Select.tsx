@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { faCheck, faChevronDown } from "@fortawesome/free-solid-svg-icons";
 import { Icon } from "./Icon";
+import { intlLocale } from "../i18n";
 
 export type SelectOption = { value: string; label: string; disabled?: boolean };
 
@@ -129,11 +130,11 @@ export function Select({ name, value, options, onChange, id, "aria-label": ariaL
     } else if (e.key.length === 1) {
       const qs = query.current;
       if (qs.t) clearTimeout(qs.t);
-      qs.q += e.key.toLocaleLowerCase("tr");
+      qs.q += e.key.toLocaleLowerCase(intlLocale());
       qs.t = setTimeout(() => {
         qs.q = "";
       }, 700);
-      const i = options.findIndex((o) => o.label.toLocaleLowerCase("tr").startsWith(qs.q));
+      const i = options.findIndex((o) => o.label.toLocaleLowerCase(intlLocale()).startsWith(qs.q));
       if (i >= 0) move(i);
     }
   };

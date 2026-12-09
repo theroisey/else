@@ -80,7 +80,15 @@ export function NewRecurringDialog({ open, me, onClose }: { open: boolean; me: M
         ]}
       />
       <div className="grid2">
-        <TextField label={t("task.interval")} type="number" min={1} max={365} value={interval} onChange={setEvery} hint={t(`task.every.${freq}`)} />
+        <TextField
+          label={t("task.interval")}
+          type="number"
+          min={1}
+          max={365}
+          value={interval}
+          onChange={setEvery}
+          hint={t(`task.every.${freq}`)}
+        />
         {freq === "weekly" && (
           <SelectField
             label={t("task.weekday")}
@@ -90,7 +98,9 @@ export function NewRecurringDialog({ open, me, onClose }: { open: boolean; me: M
             options={weekdayNames().map((d, i) => ({ value: String(i + 1), label: d }))}
           />
         )}
-        {freq === "monthly" && <TextField label={t("task.monthday")} type="number" min={1} max={31} value={monthday} onChange={setMonthday} />}
+        {freq === "monthly" && (
+          <TextField label={t("task.monthday")} type="number" min={1} max={31} value={monthday} onChange={setMonthday} />
+        )}
         <AssigneeField me={me} value={assignee} onChange={setAssignee} />
         <ClientField value={client} onChange={setClient} />
       </div>

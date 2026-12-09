@@ -8,7 +8,7 @@ import { roleOf, short, useErrorToast, when } from "../common";
 import { t } from "../../i18n";
 
 /**
- * Demo `remRows`. Deviation: a t("req.status.done") checkbox for the owner or an admin, so a reminder
+ * Demo `remRows`. Deviation: a "Tamamlandı" checkbox for the owner or an admin, so a reminder
  * can leave the list once handled.
  */
 export function ReminderRows({ list, me }: { list: Reminder[]; me: Me }) {

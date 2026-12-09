@@ -53,5 +53,8 @@ describe("i18n", () => {
     expect(parseMinor("1,234.50", 2)).toBe(123450n);
     expect(parseMinor("1234.5", 2)).toBe(123450n);
     expect(parseMinor("1.234,50", 2)).toBeNull();
+    // A lone comma is read as the decimal mark, as the Turkish form reads a lone point.
+    expect(parseMinor("1,5", 2)).toBe(150n);
+    expect(parseMinor("1,500", 2)).toBe(150000n);
   });
 });

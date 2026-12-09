@@ -123,7 +123,7 @@ export function ChargeBadge({ status, due }: { status: ChargeStatus; due: string
     case "paid":
       return <Badge tone="ok">{t("charge.paid")}</Badge>;
     case "overdue":
-      return <Badge tone="da">{`${daysBetween(due, todayIso())} ${t("charge.daysLate")}`}</Badge>;
+      return <Badge tone="da">{t("charge.daysLateN", { n: daysBetween(due, todayIso()) })}</Badge>;
     case "partial":
       return <Badge tone="wa">{t("charge.partial")}</Badge>;
     default:

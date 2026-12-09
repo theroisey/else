@@ -42,7 +42,7 @@ export function ClientChargesTab({ me, clientId }: { me: Me; clientId: string })
   );
 }
 
-/** Client page header t("today.enterPayment"): pick one of this client's open charges. */
+/** Client page header "Ödeme gir": pick one of this client's open charges. */
 export function ClientPayButton({ clientId }: { clientId: string }) {
   const [open, setOpen] = useState(false);
   return (

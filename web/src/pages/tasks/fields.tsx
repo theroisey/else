@@ -6,18 +6,24 @@ import { SelectField } from "../../ui/Form";
 import { short } from "../common";
 import { t } from "../../i18n";
 
-/** t("req.to"): admins and partners for an admin, only the caller for a partner. */
+/** "Kime": admins and partners for an admin, only the caller for a partner. */
 export function AssigneeField({ me, value, onChange }: { me: Me; value: string; onChange: (v: string) => void }) {
   const { data: people = [] } = useAssignees();
   useEffect(() => {
     if (people.length && !people.some((p) => p.id === value)) onChange(people.find((p) => p.id === me.id)?.id ?? people[0].id);
   }, [people, value, me.id, onChange]);
   return (
-    <SelectField label={t("req.to")} name="a" value={value} onChange={onChange} options={people.map((p) => ({ value: p.id, label: p.name }))} />
+    <SelectField
+      label={t("req.to")}
+      name="a"
+      value={value}
+      onChange={onChange}
+      options={people.map((p) => ({ value: p.id, label: p.name }))}
+    />
   );
 }
 
-/** t("role.client"): optional, only clients the caller sees and that are not archived. */
+/** "Müşteri": optional, only clients the caller sees and that are not archived. */
 export function ClientField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { data: clients = [] } = useClients();
   return (
@@ -26,7 +32,10 @@ export function ClientField({ value, onChange }: { value: string; onChange: (v: 
       name="c"
       value={value}
       onChange={onChange}
-      options={[{ value: "", label: t("common.none") }, ...clients.filter((c) => !c.archived).map((c) => ({ value: c.id, label: short(c.name) }))]}
+      options={[
+        { value: "", label: t("common.none") },
+        ...clients.filter((c) => !c.archived).map((c) => ({ value: c.id, label: short(c.name) })),
+      ]}
     />
   );
 }
