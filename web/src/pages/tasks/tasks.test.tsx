@@ -61,8 +61,8 @@ describe("TasksPage", () => {
     });
     renderAt("/tasks", "/tasks", <TasksPage me={meAs("admin")} />);
     expect(await screen.findByText("Rapor hazırla")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Alfa · reklam\s*1 açık/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /İç işler\s*1 açık/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Alfa · reklam 1 açık" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "İç işler 1 açık" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "#1004" })).toBeInTheDocument();
     expect(screen.getByText("Tüm görevler, proje gruplarına göre.")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("checkbox", { name: "Tamamlandı" })[0]);

@@ -69,8 +69,7 @@ function TaskGroups({ me }: { me: Me }) {
           key={g}
           title={
             <>
-              {g}
-              <span className="cnt2">{list.filter((t) => !t.done).length} açık</span>
+              {g} <span className="cnt2">{list.filter((t) => !t.done).length} açık</span>
             </>
           }
         >
