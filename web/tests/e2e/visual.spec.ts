@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { contrastFailures } from "./contrast";
@@ -5,7 +6,7 @@ import { CODE_FILE, visAdminEmail } from "./paths.mjs";
 
 const ORIGIN = "http://127.0.0.1:18090";
 
-/** Every admin nav page; the specs before this one leave data on most of them. */
+/** Every admin nav page. */
 const PAGES = [
   "/",
   "/clients",
@@ -35,6 +36,77 @@ async function setLocale(page: Page, locale: string) {
   const me = await (await page.request.get("/api/me")).json();
   const res = await page.request.patch("/api/me", { data: { locale }, headers: { origin: ORIGIN, "x-csrf": me.csrf } });
   expect(res.ok(), `PATCH /api/me: ${res.status()}`).toBe(true);
+}
+
+async function apiWrite(page: Page, path: string, data: object) {
+  const me = await (await page.request.get("/api/me")).json();
+  const res = await page.request.post(path, {
+    data: { request_id: randomUUID(), ...data },
+    headers: { origin: ORIGIN, "x-csrf": me.csrf },
+  });
+  expect(res.ok(), `POST ${path}: ${res.status()} ${res.ok() ? "" : await res.text()}`).toBe(true);
+  return res.json();
+}
+
+/** The spec's own synthetic data, so every page has rows to lay out even when it runs alone.
+ *  Returns the text each seeded page must show. */
+async function seed(page: Page, project: string) {
+  const me = await (await page.request.get("/api/me")).json();
+  const today = new Date().toISOString().slice(0, 10);
+  const names = {
+    client: `Vega Görsel Ltd ${project}`,
+    service: `Görsel bakım ${project}`,
+    charge: `Görsel borç ${project}`,
+    expense: `Görsel gider ${project}`,
+    request: `Görsel talep ${project}`,
+    task: `Görsel görev ${project}`,
+  };
+  const client = await apiWrite(page, "/api/clients", { name: names.client });
+  await apiWrite(page, "/api/services", {
+    client_id: client.id,
+    name: names.service,
+    frequency: "monthly",
+    start_date: `${today.slice(0, 8)}01`,
+    amount: 250000,
+    currency: "TRY",
+  });
+  const charge = await apiWrite(page, "/api/charges", {
+    client_id: client.id,
+    description: names.charge,
+    amount: 1234567,
+    currency: "EUR",
+    due_date: "2020-01-15",
+  });
+  await apiWrite(page, `/api/charges/${charge.id}/payments`, { paid_on: today, amount: 34567 });
+  await apiWrite(page, "/api/expenses", {
+    title: names.expense,
+    category: "Yazılım",
+    client_id: client.id,
+    amount: 99900,
+    currency: "USD",
+    expense_date: today,
+    paid: false,
+  });
+  await apiWrite(page, "/api/requests", {
+    client_id: client.id,
+    target: "dev",
+    title: names.request,
+    type: "change",
+    priority: "urgent",
+    description: "Uzun bir açıklama satırı, sayfa düzenini sınamak için yazıldı.",
+  });
+  await apiWrite(page, "/api/tasks", { title: names.task, assignee_id: me.id, client_id: client.id, due_date: "2020-02-01" });
+  return {
+    clientId: client.id as string,
+    expect: {
+      "/clients": names.client,
+      "/services": names.service,
+      "/charges": names.charge,
+      "/expenses": names.expense,
+      "/requests": names.request,
+      "/tasks": names.task,
+    } as Record<string, string>,
+  };
 }
 
 async function settle(page: Page) {
@@ -88,13 +160,15 @@ test("every page fits, stacks on mobile and keeps contrast in tr and de", async 
   test.setTimeout(240_000);
   const project = info.project.name;
   await signIn(page, visAdminEmail(project));
-  const first = (await (await page.request.get("/api/clients")).json()) as { id: string }[];
-  const pages = first.length ? [...PAGES, `/clients/${first[0].id}`] : PAGES;
+  const seeded = await seed(page, project);
+  const pages = [...PAGES, `/clients/${seeded.clientId}`];
   for (const locale of ["tr", "de"]) {
     await setLocale(page, locale);
     for (const path of pages) {
       await page.goto(path);
       await settle(page);
+      const shown = seeded.expect[path];
+      if (shown) await expect(page.getByText(shown).first(), `${locale} ${path} seeded row`).toBeVisible();
       expect(await overflow(page), `${locale} ${path} overflow`).toEqual([]);
       if (project === "mobile") expect(await unlabeledCells(page), `${locale} ${path} data-l`).toEqual([]);
       if (locale === "tr") {

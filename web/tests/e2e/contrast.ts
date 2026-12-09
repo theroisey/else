@@ -8,6 +8,7 @@ export type ContrastFailure = { what: string; ratio: number; need: number };
  * and aria-hidden decoration are exempt for text; inline icons are always checked.
  */
 export async function contrastFailures(page: Page): Promise<ContrastFailure[]> {
+  await settledAnimations(page);
   return page.evaluate(() => {
     const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
     const rgba = (css: string): [number, number, number, number] => {
@@ -78,5 +79,23 @@ export async function contrastFailures(page: Page): Promise<ContrastFailure[]> {
       if (r < 3) out.push({ what: `icon in ${label(svg.parentElement!.parentElement!)}`, ratio: +r.toFixed(2), need: 3 });
     }
     return out;
+  });
+}
+
+/**
+ * Waits until every finite CSS transition and animation has finished, so colors are read
+ * at their end values. A theme switch starts .35–.4 s color transitions; a fixed sleep
+ * raced them on a busy machine and read a half-blended color.
+ */
+export async function settledAnimations(page: Page) {
+  await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (let i = 0; i < 5; i++) {
+      const running = document
+        .getAnimations()
+        .filter((a) => a.playState !== "finished" && a.effect?.getComputedTiming().iterations !== Infinity);
+      if (!running.length) return;
+      await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+    }
   });
 }

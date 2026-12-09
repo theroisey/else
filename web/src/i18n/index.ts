@@ -33,8 +33,15 @@ export const intlLocale = () => INTL[current];
 
 /** The text for `key` in the active locale, with `{name}` placeholders filled from `vars`. */
 export function t(key: Key, vars?: Record<string, string | number>): string {
-  const s: string = DICTS[current][key] ?? tr[key];
+  let s: string = DICTS[current][key] ?? tr[key];
+  if (s.includes("|")) s = pluralForm(s, Number(vars?.n));
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+}
+
+/** Plural values are `one:…|few:…|other:…`, chosen by `Intl.PluralRules` on `n`; `other` is the fallback. */
+function pluralForm(s: string, n: number): string {
+  const forms = new Map(s.split("|").map((f) => [f.slice(0, f.indexOf(":")), f.slice(f.indexOf(":") + 1)]));
+  return forms.get(new Intl.PluralRules(intlLocale()).select(n)) ?? forms.get("other") ?? s;
 }
 
 /** Message for an API error code, or the generic one. */
