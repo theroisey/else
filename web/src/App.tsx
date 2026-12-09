@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useParams } from "react-router";
 import { useMe, type Me } from "./api/client";
 import { LoginPage } from "./auth/LoginPage";
 import { TasksPage } from "./pages/tasks/TasksPage";
+import { TodayPage } from "./pages/today/TodayPage";
 import { Placeholder } from "./pages/Placeholder";
 import { ClientPage } from "./pages/clients/ClientPage";
 import { ClientsPage } from "./pages/clients/ClientsPage";
@@ -51,6 +52,8 @@ function content(page: string, id: string | undefined, me: Me, label: string) {
       return <FilesPage me={me} />;
     case "tasks":
       return <TasksPage me={me} />;
+    case "today":
+      return <TodayPage me={me} />;
     default:
       return <Placeholder title={label} />;
   }
