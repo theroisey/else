@@ -168,7 +168,24 @@ export const useExpenses = (month?: string) =>
     queryFn: () => api<ExpenseList>("GET", `/api/expenses${qs({ month })}`),
   });
 
-const MONEY_KEYS = new Set(["clients", "client", "services", "service", "charges", "charge", "payments", "partners", "partner", "expenses"]);
+const MONEY_KEYS = new Set([
+  "clients",
+  "client",
+  "services",
+  "service",
+  "charges",
+  "charge",
+  "payments",
+  "partners",
+  "partner",
+  "expenses",
+  "requests",
+  "request",
+  "request-targets",
+  "notifications",
+  "files",
+  "settings",
+]);
 
 /**
  * A write with a stable `request_id`: retries and double clicks reuse it, so the server

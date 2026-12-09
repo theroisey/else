@@ -16,7 +16,14 @@ export function mockApi(routes: Record<string, Handler>) {
     "fetch",
     vi.fn(async (input: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      const raw = init?.body;
+      // Multipart uploads are recorded as their text fields plus the file's name.
+      const body =
+        raw instanceof FormData
+          ? Object.fromEntries([...raw.entries()].map(([k, v]) => [k, typeof v === "string" ? v : (v as File).name]))
+          : raw
+            ? JSON.parse(String(raw))
+            : undefined;
       calls.push({ method, path: input, body });
       const h = routes[`${method} ${input}`];
       if (h === undefined) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });

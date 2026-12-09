@@ -11,6 +11,7 @@ import { ExpensesPage } from "./pages/expenses/ExpensesPage";
 import { AccountPage, PartnerPage } from "./pages/partners/PartnerPage";
 import { PartnersPage } from "./pages/partners/PartnersPage";
 import { Settings } from "./pages/Settings";
+import { RequestsPage } from "./pages/requests/RequestsPage";
 import { items } from "./shell/nav";
 import { Shell } from "./shell/Shell";
 import { useSplash } from "./shell/Splash";
@@ -40,6 +41,8 @@ function content(page: string, id: string | undefined, me: Me, label: string) {
       return <AccountPage me={me} />;
     case "expenses":
       return <ExpensesPage me={me} />;
+    case "requests":
+      return <RequestsPage me={me} />;
     default:
       return <Placeholder title={label} />;
   }

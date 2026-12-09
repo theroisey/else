@@ -52,3 +52,8 @@ i>.svg-inline--fa{height:1em;vertical-align:-.125em}
 .ledger-note{margin:14px 18px}
 .bal-bd{margin-left:6px}
 .paid-toggle{font-weight:600;cursor:pointer}
+
+/* Seçilen dosyalar: kaldırma düğmeli çipler */
+.file-wrap{display:inline-flex;align-items:center;gap:2px}
+.file-x{width:26px;height:26px;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:var(--r-sm);font-size:11px}
+.file-x:hover{color:var(--da)}

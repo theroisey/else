@@ -18,6 +18,7 @@ let csrf: string | null = null;
 export function setCsrf(value: string | null) {
   csrf = value;
 }
+export const csrfToken = () => csrf;
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
