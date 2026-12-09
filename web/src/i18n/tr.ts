@@ -36,6 +36,8 @@ export const tr = {
   "settings.saveFailed": "Kaydedilemedi. Lütfen tekrar deneyin.",
   "err.internal": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
   "err.name_required": "Adı yazın.",
+  "err.name_too_long": "Ad en fazla 100 karakter olabilir.",
+  "err.name_invalid": "Ad geçersiz karakter içeriyor.",
   "err.currency_not_selectable": "Bu para birimi seçilemez.",
   "err.amount_invalid": "Tutarı kontrol edin.",
   "err.share_exceeds_amount": "Ortağın payı hizmet tutarını aşamaz.",

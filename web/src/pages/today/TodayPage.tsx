@@ -10,6 +10,7 @@ import {
   faHandshake,
   faInbox,
   faPlus,
+  faRotateLeft,
   faWallet,
 } from "@fortawesome/free-solid-svg-icons";
 import { api, type Me } from "../../api/client";
@@ -42,6 +43,13 @@ export function dayName(iso: string) {
 const WAITING = new Set(["new", "review", "info", "approval"]);
 const remaining = (list: Charge[]): Total[] => sumByCurrency(list, (c) => [c.currency, c.remaining]);
 const net = (list: HistoryEntry[]): Total[] => sumByCurrency(list, (h) => [h.currency, h.kind === "refund" ? -h.amount : h.amount]);
+
+/** "3 ödeme · 1 iade": refunds are counted on their own, not as payments. */
+const payCount = (list: HistoryEntry[]) => {
+  const refunds = list.filter((h) => h.kind === "refund").length;
+  const text = `${list.length - refunds} ödeme`;
+  return refunds ? `${text} · ${refunds} iade` : text;
+};
 
 /** Demo `more()`: a link to the full page. */
 function More({ to }: { to: string }) {
@@ -174,7 +182,7 @@ function AdminToday({ me }: { me: Me }) {
         >
           <CurrencyLines totals={over?.remaining ?? []} />
         </Kpi>
-        <Kpi icon={faCheck} label={`${MONTHS[Number(today.slice(5, 7)) - 1]} tahsilatı`} sub={`${pays.length} ödeme`} tone="ok">
+        <Kpi icon={faCheck} label={`${MONTHS[Number(today.slice(5, 7)) - 1]} tahsilatı`} sub={payCount(pays)} tone="ok">
           <CurrencyLines totals={net(pays)} />
         </Kpi>
         <Kpi
@@ -350,9 +358,15 @@ function ClientToday({ me }: { me: Me }) {
                   {last.map((h, i) => (
                     <li key={i}>
                       <div className="lm">
-                        <span className="ico" style={{ color: "var(--ok)", background: "var(--ok-bg)" }}>
-                          <Icon icon={faCheck} />
-                        </span>
+                        {h.kind === "refund" ? (
+                          <span className="ico refund" style={{ color: "var(--muted)", background: "var(--sunken)" }}>
+                            <Icon icon={faRotateLeft} />
+                          </span>
+                        ) : (
+                          <span className="ico" style={{ color: "var(--ok)", background: "var(--ok-bg)" }}>
+                            <Icon icon={faCheck} />
+                          </span>
+                        )}
                         <div>
                           <div className="t">{h.description}</div>
                           <div className="d">
@@ -361,7 +375,10 @@ function ClientToday({ me }: { me: Me }) {
                           </div>
                         </div>
                       </div>
-                      <b className="num">{formatMinor(h.amount, h.currency)}</b>
+                      <b className="num">
+                        {h.kind === "refund" ? "−" : ""}
+                        {formatMinor(h.amount, h.currency)}
+                      </b>
                     </li>
                   ))}
                 </ul>

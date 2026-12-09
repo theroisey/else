@@ -66,6 +66,22 @@ const CLIENT_SQL: &str = "CASE a.entity
        WHEN 'user' THEN (SELECT client_id FROM users WHERE id = a.entity_id)
      END";
 
+/// Ids of every record that belongs to `:client`, so the client filter is a set lookup
+/// instead of a client lookup on each audit row.
+const CLIENT_IDS: &str = "SELECT :client
+       UNION ALL SELECT id FROM requests WHERE client_id = :client
+       UNION ALL SELECT id FROM services WHERE client_id = :client
+       UNION ALL SELECT id FROM charges WHERE client_id = :client
+       UNION ALL SELECT p.id FROM payments p JOIN charges ch ON ch.id = p.charge_id WHERE ch.client_id = :client
+       UNION ALL SELECT r.id FROM refunds r JOIN payments p ON p.id = r.payment_id
+                 JOIN charges ch ON ch.id = p.charge_id WHERE ch.client_id = :client
+       UNION ALL SELECT id FROM tasks WHERE client_id = :client
+       UNION ALL SELECT id FROM recurring_tasks WHERE client_id = :client
+       UNION ALL SELECT id FROM reminders WHERE client_id = :client
+       UNION ALL SELECT id FROM expenses WHERE client_id = :client
+       UNION ALL SELECT id FROM files WHERE client_id = :client
+       UNION ALL SELECT id FROM users WHERE client_id = :client";
+
 #[derive(Deserialize)]
 struct ListQuery {
     client_id: Option<String>,
@@ -83,18 +99,24 @@ async fn list(
     let out = state
         .db
         .read(move |c| {
+            let prefilter = if client.is_empty() {
+                String::new()
+            } else {
+                format!("AND a.entity_id IN ({CLIENT_IDS})")
+            };
             let sql = format!(
                 "SELECT x.id, x.at, x.actor_id, au.name, vu.name, x.action, x.entity, x.entity_id,
                         x.subject, x.cid, cl.name
                  FROM (SELECT a.id, a.at, a.actor_id, a.view_as, a.action, a.entity, a.entity_id,
                               {} AS subject, {CLIENT_SQL} AS cid
-                       FROM audit a WHERE (:before = 0 OR a.id < :before)) x
+                       FROM audit a WHERE (:before = 0 OR a.id < :before) {}) x
                  LEFT JOIN users au ON au.id = x.actor_id
                  LEFT JOIN users vu ON vu.id = x.view_as
                  LEFT JOIN clients cl ON cl.id = x.cid
                  WHERE (:client = '' OR x.cid = :client)
                  ORDER BY x.id DESC LIMIT {}",
                 subject_sql(),
+                prefilter,
                 PAGE + 1
             );
             let mut st = c.prepare(&sql)?;

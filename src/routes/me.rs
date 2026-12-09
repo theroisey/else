@@ -97,12 +97,11 @@ async fn update(
     ApiJson(body): ApiJson<UpdateBody>,
 ) -> Result<Json<Value>, ApiError> {
     let actor = w.actor().clone();
-    let name = match body.name.as_deref().map(str::trim) {
-        Some(n) if n.is_empty() || n.chars().count() > 100 => {
-            return Err(ApiError::Invalid("name_required"));
-        }
-        other => other.map(str::to_owned),
-    };
+    let name = body
+        .name
+        .as_deref()
+        .map(crate::routes::users::clean_name)
+        .transpose()?;
     let locale = body.locale.map(|l| match l {
         Locale::Tr => "tr",
         Locale::En => "en",

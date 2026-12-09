@@ -108,6 +108,7 @@ describe("Today", () => {
     expect(within(open).getByText("₺500,00")).toBeInTheDocument();
     const month = screen.getByText("Aralık tahsilatı").closest(".kpi") as HTMLElement;
     expect(await within(month).findByText("€250,00")).toBeInTheDocument();
+    expect(within(month).getByText("1 ödeme · 1 iade")).toBeInTheDocument();
     const owe = screen.getByText("Ortaklara ödenecek").closest(".kpi") as HTMLElement;
     expect(await within(owe).findByText("€120,00")).toBeInTheDocument();
     expect(await screen.findByText("Sepet hatası")).toBeInTheDocument();
@@ -154,6 +155,7 @@ describe("Today", () => {
         remaining: [],
       },
       "GET /api/payments": [
+        { kind: "refund", date: "2026-12-03", amount: 500, currency: "EUR", description: "Alan adı", charge_id: "c3" },
         { kind: "payment", date: "2026-12-02", amount: 2000, currency: "EUR", description: "Alan adı", charge_id: "c3" },
       ],
       "GET /api/requests?filter=all": requests,
@@ -164,7 +166,10 @@ describe("Today", () => {
     expect(await within(bal).findByText("€1.000,00")).toBeInTheDocument();
     const reqs = screen.getByText("Açık talepler").closest(".kpi") as HTMLElement;
     expect(await within(reqs).findByText("2")).toBeInTheDocument();
-    expect(screen.getByText("Alan adı")).toBeInTheDocument();
+    const refund = screen.getByText("−€5,00").closest("li") as HTMLElement;
+    expect(within(refund).getByText(/iade/)).toBeInTheDocument();
+    expect(refund.querySelector(".ico.refund")).not.toBeNull();
+    expect(screen.getByText("€20,00")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Yeni talep" })).toBeInTheDocument();
   });
 });

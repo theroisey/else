@@ -422,7 +422,7 @@ async fn me_updates_name() {
         .await;
     assert_eq!(s, 200, "{me}");
     assert_eq!(me["name"], "Ayşe Kaya");
-    for bad in ["", "   ", &"x".repeat(101)] {
+    for bad in ["", "   "] {
         let (s, b, _) = req("PATCH", "/api/me")
             .auth(&cookie, &csrf)
             .json(json!({"name": bad}))
@@ -438,4 +438,52 @@ async fn me_updates_name() {
         .await,
         1
     );
+}
+
+#[tokio::test]
+async fn names_are_validated_alike_on_every_path() {
+    let t = test_app();
+    let (cookie, csrf, _) = login_as(&t.state, Role::Admin, None).await;
+    let other = insert_user(&t.state, "o@x.test", Role::Partner, None, "active").await;
+    let long = "x".repeat(101);
+    for (bad, code) in [
+        (long.as_str(), "name_too_long"),
+        ("Ay\u{7}şe", "name_invalid"),
+        ("Ayşe\nKaya", "name_invalid"),
+        ("  ", "name_required"),
+    ] {
+        let (s, b, _) = req("PATCH", "/api/me")
+            .auth(&cookie, &csrf)
+            .json(json!({"name": bad}))
+            .send(&t.router)
+            .await;
+        assert_eq!((s.as_u16(), b), (422, json!({"error": code})), "me {bad:?}");
+        let (s, b, _) = req("PATCH", &format!("/api/users/{other}"))
+            .auth(&cookie, &csrf)
+            .json(json!({"name": bad}))
+            .send(&t.router)
+            .await;
+        assert_eq!(
+            (s.as_u16(), b),
+            (422, json!({"error": code})),
+            "users {bad:?}"
+        );
+        let (s, b, _) = req("POST", "/api/users")
+            .auth(&cookie, &csrf)
+            .json(json!({"request_id": rid(), "name": bad, "email": "n@x.test", "role": "partner"}))
+            .send(&t.router)
+            .await;
+        assert_eq!(
+            (s.as_u16(), b),
+            (422, json!({"error": code})),
+            "invite {bad:?}"
+        );
+    }
+    let ok = "x".repeat(100);
+    let (s, _, _) = req("PATCH", "/api/me")
+        .auth(&cookie, &csrf)
+        .json(json!({"name": ok}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200);
 }
