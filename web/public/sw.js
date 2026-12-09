@@ -1,14 +1,68 @@
 /* Else service worker: shows web push notifications. Payloads carry only a request
    number (absent for reminders), an event kind and a link; never titles or text. */
+/* Labels per recipient locale (payload `l`); an unknown locale falls back to Turkish.
+   `request` follows a number when the kind is unknown; `other` stands alone. */
 const LABELS = {
-  created: "Yeni talep",
-  message: "Yeni mesaj",
-  delivered: "Teslim edildi",
-  approved: "Onaylandı",
-  revision: "Revizyon istendi",
-  assigned: "Size atandı",
-  handover: "Devredildi",
-  reminder: "Hatırlatıcı",
+  tr: {
+    created: "Yeni talep",
+    message: "Yeni mesaj",
+    delivered: "Teslim edildi",
+    approved: "Onaylandı",
+    revision: "Revizyon istendi",
+    assigned: "Size atandı",
+    handover: "Devredildi",
+    reminder: "Hatırlatıcı",
+    request: "Talep",
+    other: "Yeni bildirim",
+  },
+  en: {
+    created: "New request",
+    message: "New message",
+    delivered: "Delivered",
+    approved: "Approved",
+    revision: "Revision requested",
+    assigned: "Assigned to you",
+    handover: "Handed over",
+    reminder: "Reminder",
+    request: "Request",
+    other: "New notification",
+  },
+  ro: {
+    created: "Solicitare nouă",
+    message: "Mesaj nou",
+    delivered: "Livrat",
+    approved: "Aprobat",
+    revision: "Revizie solicitată",
+    assigned: "Alocat dvs.",
+    handover: "Predat",
+    reminder: "Memento",
+    request: "Solicitare",
+    other: "Notificare nouă",
+  },
+  de: {
+    created: "Neue Anfrage",
+    message: "Neue Nachricht",
+    delivered: "Geliefert",
+    approved: "Freigegeben",
+    revision: "Überarbeitung angefordert",
+    assigned: "Ihnen zugewiesen",
+    handover: "Übergeben",
+    reminder: "Erinnerung",
+    request: "Anfrage",
+    other: "Neue Benachrichtigung",
+  },
+  fr: {
+    created: "Nouvelle demande",
+    message: "Nouveau message",
+    delivered: "Livré",
+    approved: "Approuvé",
+    revision: "Révision demandée",
+    assigned: "Assigné à vous",
+    handover: "Transféré",
+    reminder: "Rappel",
+    request: "Demande",
+    other: "Nouvelle notification",
+  },
 };
 
 /** A path on this origin, else the requests list: links never leave the app. */
@@ -29,7 +83,9 @@ self.addEventListener("push", (event) => {
   } catch {
     data = {};
   }
-  const body = data.n ? `#${data.n} · ${LABELS[data.k] || "Talep"}` : LABELS[data.k] || "Yeni bildirim";
+  const L = Object.prototype.hasOwnProperty.call(LABELS, data.l) ? LABELS[data.l] : LABELS.tr;
+  const label = typeof data.k === "string" && Object.prototype.hasOwnProperty.call(L, data.k) ? L[data.k] : null;
+  const body = data.n ? `#${data.n} · ${label || L.request}` : label || L.other;
   event.waitUntil(
     self.registration.showNotification("Else", {
       body,

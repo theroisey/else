@@ -73,7 +73,7 @@ async fn subscribe_then_drain_sends_minimal_payload() {
     let body: Value = serde_json::from_slice(&sent[0].1).unwrap();
     assert_eq!(
         body,
-        json!({"n": 1000, "k": "created", "u": format!("/requests/{id}")})
+        json!({"n": 1000, "k": "created", "u": format!("/requests/{id}"), "l": "tr"})
     );
     assert!(!String::from_utf8_lossy(&sent[0].1).contains("Gizli"));
     assert_eq!(drain(&t.state).await.unwrap(), 0, "already pushed");
@@ -312,6 +312,33 @@ async fn reminder_push_has_no_text() {
     assert_eq!(drain(&t.state).await.unwrap(), 1);
     let sent = t.push.sent.lock().unwrap().clone();
     let body: Value = serde_json::from_slice(&sent[0].1).unwrap();
-    assert_eq!(body, json!({"k": "reminder", "u": "/tasks?t=rem"}));
+    assert_eq!(
+        body,
+        json!({"k": "reminder", "u": "/tasks?t=rem", "l": "tr"})
+    );
     assert_eq!(drain(&t.state).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn payload_carries_recipient_locale() {
+    let t = test_app();
+    insert_client(&t.state, "A", "Alfa").await;
+    let admin = login_as(&t.state, Role::Admin, None).await;
+    let client = login_as(&t.state, Role::Client, Some("A")).await;
+    assert_eq!(
+        subscribe(&t, &admin, "https://fcm.googleapis.com/fcm/send/l")
+            .await
+            .0,
+        200
+    );
+    exec(
+        &t.state,
+        "UPDATE users SET locale = 'de' WHERE role = 'admin'",
+    )
+    .await;
+    notify_admin(&t, &client.2).await;
+    assert_eq!(drain(&t.state).await.unwrap(), 1);
+    let sent = t.push.sent.lock().unwrap().clone();
+    let body: Value = serde_json::from_slice(&sent[0].1).unwrap();
+    assert_eq!(body["l"], json!("de"));
 }
