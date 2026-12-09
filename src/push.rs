@@ -192,12 +192,12 @@ impl PushSender for WebPushSender {
 /// The worker's batch: unpushed notifications in creation order (index `notifications_unpushed`).
 pub const DRAIN_SQL: &str = "SELECT n.id, n.user_id, n.kind, r.id, r.number
      FROM notifications n INDEXED BY notifications_unpushed
-     JOIN requests r ON r.id = n.ref
+     LEFT JOIN requests r ON r.id = n.ref
      WHERE n.pushed_at IS NULL ORDER BY n.created_at LIMIT 100";
 
 /// Pushes up to 100 unpushed notifications and marks them pushed. Returns how many it took.
 pub async fn drain(state: &AppState) -> Result<usize, DbError> {
-    type Row = (String, String, String, String, i64);
+    type Row = (String, String, String, Option<String>, Option<i64>);
     let rows: Vec<(Row, Vec<(String, Subscription)>)> = state
         .db
         .read(|c| {
@@ -233,7 +233,17 @@ pub async fn drain(state: &AppState) -> Result<usize, DbError> {
     let mut gone = Vec::new();
     let mut done = Vec::with_capacity(rows.len());
     for ((nid, _user, kind, rid, number), subs) in rows {
-        let payload = json!({"n": number, "k": kind, "u": format!("/requests/{rid}")}).to_string();
+        // Payloads carry no titles or text: a request number and path, or the reminders tab.
+        let payload = match (kind.as_str(), rid, number) {
+            ("reminder", _, _) => json!({"k": "reminder", "u": "/tasks?t=rem"}).to_string(),
+            (_, Some(rid), Some(number)) => {
+                json!({"n": number, "k": kind, "u": format!("/requests/{rid}")}).to_string()
+            }
+            _ => {
+                done.push(nid);
+                continue;
+            }
+        };
         for (sid, sub) in &subs {
             if gone.contains(sid) {
                 continue;

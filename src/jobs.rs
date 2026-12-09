@@ -9,6 +9,7 @@ use crate::files;
 /// Generates due charges, purges stale uploads and auto-approves deliveries at startup and then every hour.
 pub fn spawn(state: AppState) {
     tokio::spawn(push_worker(state.clone()));
+    tokio::spawn(reminder_worker(state.clone()));
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(3600));
         loop {
@@ -45,6 +46,27 @@ pub fn spawn(state: AppState) {
             }
         }
     });
+}
+
+/// Fires due reminders every minute and wakes the push worker when any fired.
+async fn reminder_worker(state: AppState) {
+    let mut tick = tokio::time::interval(Duration::from_secs(60));
+    loop {
+        tick.tick().await;
+        let now = chrono::Utc::now();
+        match state
+            .db
+            .write(move |tx| crate::routes::reminders::fire_due(tx, now))
+            .await
+        {
+            Ok(0) => {}
+            Ok(n) => {
+                tracing::info!(reminders = n, "fired reminders");
+                state.push_wake.notify_one();
+            }
+            Err(e) => tracing::error!(error = %e, "reminder firing failed"),
+        }
+    }
 }
 
 /// Sends pending notifications as web push when woken, and every 30 seconds.

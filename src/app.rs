@@ -105,6 +105,7 @@ fn api() -> Router<AppState> {
         .merge(crate::routes::settings::routes())
         .merge(crate::routes::push::routes())
         .merge(crate::routes::tasks::routes())
+        .merge(crate::routes::reminders::routes())
 }
 
 const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; \
