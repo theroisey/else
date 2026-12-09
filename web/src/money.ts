@@ -1,3 +1,4 @@
+import { getLocale, intlLocale } from "./i18n";
 /**
  * Money in the UI: integer minor units only. Parsing and formatting use string and
  * BigInt arithmetic, never floating-point division (spec §6.1).
@@ -19,6 +20,8 @@ export const exponentOf = (currency: string) => EXPONENT[currency] ?? 2;
  */
 export function parseMinor(input: string, exponent: number): bigint | null {
   let s = input.replace(/\s/g, "");
+  // English writes 1,234.50: swap the separators so the parser below always reads 1.234,50.
+  if (decimalSep() === ".") s = s.replace(/[.,]/g, (c) => (c === "." ? "," : "."));
   if (!s) return null;
   let whole: string;
   let frac = "";
@@ -60,11 +63,14 @@ function decimal(minor: number | bigint, exponent: number): { sign: string; whol
   };
 }
 
-/** `€1.234,56` style, exact for every exponent. */
+/** The decimal separator users type in the active locale. */
+export const decimalSep = () => (getLocale() === "en" ? "." : ",");
+
+/** `€1.234,56` style (in the active locale), exact for every exponent. */
 export function formatMinor(minor: number | bigint, currency: string, exponent = exponentOf(currency)): string {
   const d = decimal(minor, exponent);
   const exact = `${d.sign}${d.whole}${exponent ? "." + d.frac : ""}`;
-  const fmt = new Intl.NumberFormat("tr-TR", {
+  const fmt = new Intl.NumberFormat(intlLocale(), {
     style: "currency",
     currency,
     minimumFractionDigits: exponent,
@@ -77,7 +83,7 @@ export function formatMinor(minor: number | bigint, currency: string, exponent =
 /** Minor units as an editable amount, e.g. `6000,00`. */
 export function toInput(minor: number | bigint, exponent: number): string {
   const d = decimal(minor, exponent);
-  return `${d.sign}${d.whole}${exponent ? "," + d.frac : ""}`;
+  return `${d.sign}${d.whole}${exponent ? decimalSep() + d.frac : ""}`;
 }
 
 /** Sums per currency; never across currencies. */

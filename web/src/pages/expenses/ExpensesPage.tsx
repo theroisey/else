@@ -10,8 +10,9 @@ import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { Kpi } from "../../ui/Kpi";
 import { useToast } from "../../ui/Toast";
-import { Card, fd, Head, MONTHS, short, todayIso, useErrorToast } from "../common";
-import { NewExpenseDialog } from "./NewExpenseDialog";
+import { Card, fd, Head, monthName, short, todayIso, useErrorToast } from "../common";
+import { categoryLabel, NewExpenseDialog } from "./NewExpenseDialog";
+import { t } from "../../i18n";
 
 /** Demo `P.expenses`. Admin only. */
 export function ExpensesPage(_: { me: Me }) {
@@ -28,24 +29,27 @@ export function ExpensesPage(_: { me: Me }) {
     try {
       pay.fresh();
       await pay.run(`/api/expenses/${e.id}/paid`, {});
-      toast("Gider ödendi olarak işaretlendi");
+      toast(t("expense.paidToast"));
     } catch (err) {
       fail(err);
     }
   };
   return (
     <>
-      <Head title="Giderler" sub="Şirket giderleri. Yalnızca yöneticiler görür.">
+      <Head title={t("nav.expenses")} sub={t("expense.lead")}>
         <Button variant="pri" onClick={() => setAdding(true)}>
           <Icon icon={faPlus} />
-          Yeni gider
+          {t("expense.new")}
         </Button>
       </Head>
       <div className="kpis">
-        <Kpi label={`${MONTHS[Number(month.slice(5, 7)) - 1]} giderleri`} sub={`${monthCount} kayıt`}>
+        <Kpi
+          label={t("expense.monthTotal", { month: monthName(Number(month.slice(5, 7)) - 1) })}
+          sub={t("common.records", { n: monthCount })}
+        >
           <CurrencyLines totals={data?.month_total ?? []} />
         </Kpi>
-        <Kpi label="Ödenmemiş" sub={`${unpaid} gider`} tone="da">
+        <Kpi label={t("expense.unpaid")} sub={t("expense.count", { n: unpaid })} tone="da">
           <CurrencyLines totals={data?.unpaid_total ?? []} />
         </Kpi>
       </div>
@@ -55,34 +59,36 @@ export function ExpensesPage(_: { me: Me }) {
             <table className="stack">
               <thead>
                 <tr>
-                  <th>Tarih</th>
-                  <th>Gider</th>
-                  <th>Müşteri</th>
-                  <th className="num">Tutar</th>
-                  <th>Durum</th>
+                  <th>{t("common.date")}</th>
+                  <th>{t("expense.expense")}</th>
+                  <th>{t("role.client")}</th>
+                  <th className="num">{t("money.amount")}</th>
+                  <th>{t("common.status")}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((e) => (
                   <tr key={e.id}>
-                    <td data-l="Tarih" className="nw muted">
+                    <td data-l={t("common.date")} className="nw muted">
                       {fd(e.expense_date)}
                     </td>
-                    <td data-l="Gider">
+                    <td data-l={t("expense.expense")}>
                       <b>{e.title}</b>
-                      <div className="sub">{e.category}</div>
+                      <div className="sub">{categoryLabel(e.category)}</div>
                     </td>
-                    <td data-l="Müşteri">{e.client_name ? short(e.client_name) : <span className="muted">Şirket içi</span>}</td>
-                    <td className="num" data-l="Tutar">
+                    <td data-l={t("role.client")}>
+                      {e.client_name ? short(e.client_name) : <span className="muted">{t("expense.internal")}</span>}
+                    </td>
+                    <td className="num" data-l={t("money.amount")}>
                       <b>{formatMinor(e.amount, e.currency)}</b>
                     </td>
-                    <td data-l="Durum">
+                    <td data-l={t("common.status")}>
                       {e.paid ? (
-                        <Badge tone="ok">Ödendi</Badge>
+                        <Badge tone="ok">{t("charge.paid")}</Badge>
                       ) : (
                         <Button size="sm" disabled={pay.pending} onClick={() => markPaid(e)}>
                           <Icon icon={faCheck} />
-                          Ödendi
+                          {t("charge.paid")}
                         </Button>
                       )}
                     </td>
@@ -92,7 +98,7 @@ export function ExpensesPage(_: { me: Me }) {
             </table>
           </div>
         ) : (
-          <Empty icon={faWallet}>Gider yok.</Empty>
+          <Empty icon={faWallet}>{t("expense.none")}</Empty>
         )}
       </Card>
       <NewExpenseDialog open={adding} onClose={() => setAdding(false)} />

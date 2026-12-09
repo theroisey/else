@@ -5,13 +5,14 @@ import { useUsers } from "../../api/surfaces";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Card, Head } from "../common";
+import { t } from "../../i18n";
 import { InviteDialog } from "./InviteDialog";
 import { UserTable } from "./UserTable";
 
 const GROUPS = [
-  ["admin", "Yöneticiler"],
-  ["partner", "Ortaklar"],
-  ["client", "Müşteri kullanıcıları"],
+  ["admin", "user.admins"],
+  ["partner", "user.partners"],
+  ["client", "user.clients"],
 ] as const;
 
 /** Demo `P.users`. */
@@ -21,11 +22,11 @@ export function UsersPage({ me }: { me: Me }) {
   const readOnly = !!me.view_as;
   return (
     <>
-      <Head title="Kullanıcılar" sub="Üç rol: yönetici her şeyi görür, ortak kendi hizmetlerini, müşteri kendi hesabını.">
+      <Head title={t("nav.users")} sub={t("user.lead")}>
         {!readOnly && (
           <Button variant="pri" onClick={() => setInviting(true)}>
             <Icon icon={faUserPlus} />
-            Davet et
+            {t("user.invite")}
           </Button>
         )}
       </Head>
@@ -37,7 +38,7 @@ export function UsersPage({ me }: { me: Me }) {
               key={role}
               title={
                 <>
-                  {label} <span className="cnt2">{list.length}</span>
+                  {t(label)} <span className="cnt2">{list.length}</span>
                 </>
               }
             >

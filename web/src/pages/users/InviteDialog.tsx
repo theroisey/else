@@ -7,6 +7,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Choice, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { useErrorToast } from "../common";
+import { t } from "../../i18n";
 
 /** Demo `A.invite`. No e-mail goes out: the person signs in with a code sent to this address. */
 export function InviteDialog({ open, clientId, onClose }: { open: boolean; clientId?: string; onClose: () => void }) {
@@ -35,7 +36,7 @@ export function InviteDialog({ open, clientId, onClose }: { open: boolean; clien
       setName("");
       setEmail("");
       onClose();
-      toast("Davet edildi");
+      toast(t("user.invited"));
     } catch (e) {
       fail(e);
     }
@@ -43,43 +44,43 @@ export function InviteDialog({ open, clientId, onClose }: { open: boolean; clien
   return (
     <Dialog
       open={open}
-      title="Kullanıcı davet et"
+      title={t("user.inviteTitle")}
       onClose={onClose}
       footer={
         <>
           <span className="small muted" style={{ marginRight: "auto" }}>
-            Kişi bu adrese gelen kodla giriş yapar.
+            {t("user.inviteNote")}
           </span>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending || !name.trim() || !email.trim() || (role === "client" && !chosen)} onClick={submit}>
-            Davet gönder
+            {t("user.inviteSend")}
           </Button>
         </>
       }
     >
       <div className="grid2">
-        <TextField label="Ad soyad" value={name} onChange={setName} required maxLength={100} />
-        <TextField label="E-posta" type="email" value={email} onChange={setEmail} required />
+        <TextField label={t("common.fullName")} value={name} onChange={setName} required maxLength={100} />
+        <TextField label={t("login.email")} type="email" value={email} onChange={setEmail} required />
       </div>
       <Choice<Role>
-        label="Rol"
+        label={t("user.role")}
         name="r"
         value={role}
         onChange={setRole}
         options={[
-          ["admin", "Yönetici"],
-          ["partner", "Ortak"],
-          ["client", "Müşteri"],
+          ["admin", t("role.admin")],
+          ["partner", t("role.partner")],
+          ["client", t("role.client")],
         ]}
       />
       {role === "client" && (
         <SelectField
-          label="Müşteri"
+          label={t("role.client")}
           name="c"
           value={chosen}
           onChange={setClient}
           options={active.map((c) => ({ value: c.id, label: c.name }))}
-          hint="Yalnızca müşteri rolü için."
+          hint={t("user.clientOnly")}
         />
       )}
     </Dialog>

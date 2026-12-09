@@ -7,7 +7,7 @@ import { Logo } from "../auth/Logo";
 import { t } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { NAV, items } from "./nav";
+import { items, navFor } from "./nav";
 import { useRequests } from "../api/requests";
 import { useReminders } from "../api/work";
 import { SearchDialog } from "./SearchDialog";
@@ -59,7 +59,7 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
   const fresh = useFresh(location.pathname);
   const viewed = me.view_as;
   const role = viewed?.role ?? me.role;
-  const nav = NAV[role];
+  const nav = navFor(role);
   const mob = items(role);
   // Demo `openReqCount`: what waits on the client, or everything still open for the team.
   const { data: openReqs } = useRequests("open");

@@ -22,6 +22,7 @@ import { items } from "./shell/nav";
 import { Shell } from "./shell/Shell";
 import { useSplash } from "./shell/Splash";
 import { applyTheme, watchSystemTheme } from "./theme";
+import { browserLocale, setLocale } from "./i18n";
 
 /** Detail routes and the nav entry they belong to. */
 const DETAIL: Record<string, string> = { clients: "clients", partners: "partners", requests: "requests" };
@@ -82,6 +83,9 @@ export function App() {
   useSplash();
   const { data: me, isPending } = useMe();
   const theme = useRef(me?.theme ?? "system");
+  // Before any child renders: the signed-in user's own language (kept during view-as),
+  // or the browser's on the login page.
+  setLocale(me?.locale ?? browserLocale());
   useEffect(() => {
     if (me) {
       theme.current = me.theme;

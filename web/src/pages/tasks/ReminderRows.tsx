@@ -5,6 +5,7 @@ import { useWrite } from "../../api/money";
 import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { roleOf, short, useErrorToast, when } from "../common";
+import { t } from "../../i18n";
 
 /**
  * Demo `remRows`. Deviation: a "Tamamlandı" checkbox for the owner or an admin, so a reminder
@@ -15,7 +16,7 @@ export function ReminderRows({ list, me }: { list: Reminder[]; me: Me }) {
   const fail = useErrorToast();
   const admin = roleOf(me) === "admin";
   const readOnly = me.view_as != null;
-  if (!list.length) return <Empty icon={faBell}>Hatırlatıcı yok.</Empty>;
+  if (!list.length) return <Empty icon={faBell}>{t("task.noReminders")}</Empty>;
   return (
     <ul className="rows">
       {list.map((h) => (
@@ -28,7 +29,7 @@ export function ReminderRows({ list, me }: { list: Reminder[]; me: Me }) {
                 checked={h.done}
                 disabled={h.done}
                 onChange={() => w.run(`/api/reminders/${h.id}/done`, {}).catch(fail)}
-                aria-label="Tamamlandı"
+                aria-label={t("req.status.done")}
               />
             ) : (
               <span className="ico">

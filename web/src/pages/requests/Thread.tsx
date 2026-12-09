@@ -7,34 +7,30 @@ import { FileChips } from "../../ui/FileChips";
 import { Icon } from "../../ui/Icon";
 import { Av, daysBetween, fd, todayIso } from "../common";
 
-/** A system event in Turkish (demo `sysMsg` texts). */
+/** A system event in the active locale (demo `sysMsg` texts). */
 export function eventText(e: SysEvent | null): string {
   if (!e) return "";
   switch (e.e) {
     case "status":
-      return `Durum: ${t(`req.status.${e.s}`)}`;
+      return t("ev.status", { s: t(`req.status.${e.s}`) });
     case "assigned":
-      return `${e.u} talebe atandı`;
+      return t("ev.assigned", { u: e.u });
     case "unassigned":
-      return "Atama kaldırıldı";
+      return t("ev.unassigned");
     case "handover":
-      return e.to === "partner" ? `Ortağa devredildi · ${e.u}` : "Yazılım ekibine devredildi";
+      return e.to === "partner" ? t("ev.toPartner", { u: e.u }) : t("ev.toDev");
     case "approved":
-      return `${e.u} teslimi onayladı`;
+      return t("ev.approved", { u: e.u });
     case "auto_approved":
-      return "Teslim kendiliğinden onaylandı";
+      return t("ev.autoApproved");
     case "revision":
-      return "Revizyon istendi";
+      return t("ev.revision");
     case "cancelled":
-      return `${e.u} talebi iptal etti`;
+      return t("ev.cancelled", { u: e.u });
   }
 }
 
-const ROLE_LABEL = {
-  admin: "Roisey",
-  partner: "Ortak",
-  client: "Müşteri",
-} as const;
+const roleLabel = (r: "admin" | "partner" | "client") => (r === "admin" ? "Roisey" : t(r === "partner" ? "role.partner" : "role.client"));
 
 /** Demo `P.request` thread: messages, deliveries and system lines. */
 export function Thread({
@@ -100,18 +96,18 @@ function Item({
         <div className="dt">
           <Av name={name} role={m.author_role ?? undefined} sm />
           <b>{name}</b>
-          <Badge tone="ac">Teslim</Badge>
+          <Badge tone="ac">{t("req.delivery")}</Badge>
           <span style={{ marginLeft: "auto" }}>{fd(m.created_at)}</span>
         </div>
         <p style={{ margin: 0, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{m.body}</p>
         <FileChips files={m.files} />
         {m.delivery_result === "approved" ? (
           <p style={{ margin: "12px 0 0" }}>
-            <Badge tone="ok">Onaylandı</Badge>
+            <Badge tone="ok">{t("req.approvedBadge")}</Badge>
           </p>
         ) : m.delivery_result === "revision" ? (
           <p style={{ margin: "12px 0 0" }}>
-            <Badge tone="wa">Revizyon istendi</Badge>
+            <Badge tone="wa">{t("ev.revision")}</Badge>
           </p>
         ) : (
           pending &&
@@ -120,18 +116,18 @@ function Item({
               <div className="acts" style={{ marginTop: 14 }}>
                 <Button variant="pri" disabled={busy} onClick={onApprove}>
                   <Icon icon={faCheck} />
-                  Onayla
+                  {t("req.approve")}
                 </Button>
                 <Button disabled={busy} onClick={onRevise}>
                   <Icon icon={faArrowRotateLeft} />
-                  Revizyon iste
+                  {t("req.revise")}
                 </Button>
               </div>
               {days != null && (
                 <p className="small muted" style={{ margin: "10px 0 0" }}>
                   {days > 0
-                    ? `${days} gün içinde yanıt verilmezse talep kendiliğinden tamamlanır.`
-                    : "Yanıt verilmezse talep bugün kendiliğinden tamamlanır."}
+                    ? t("req.autoIn", { days })
+                    : t("req.autoToday")}
                 </p>
               )}
             </>
@@ -147,7 +143,7 @@ function Item({
         <div className="mh">
           <span>
             <b>{name}</b>
-            {m.author_role && <span className="rl">{ROLE_LABEL[m.author_role]}</span>}
+            {m.author_role && <span className="rl">{roleLabel(m.author_role)}</span>}
           </span>
           <span>{fd(m.created_at)}</span>
         </div>

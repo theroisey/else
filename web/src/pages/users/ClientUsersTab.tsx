@@ -4,6 +4,7 @@ import type { Me } from "../../api/client";
 import { useUsers } from "../../api/surfaces";
 import { Icon } from "../../ui/Icon";
 import { Card } from "../common";
+import { t } from "../../i18n";
 import { InviteDialog } from "./InviteDialog";
 import { UserTable } from "./UserTable";
 
@@ -15,12 +16,12 @@ export function ClientUsersTab({ me, clientId }: { me: Me; clientId: string }) {
   return (
     <>
       <Card
-        title="Panele giriş yapabilenler"
+        title={t("user.canSignIn")}
         link={
           !readOnly && (
             <button type="button" className="lnk" onClick={() => setInviting(true)}>
               <Icon icon={faUserPlus} />
-              Davet et
+              {t("user.invite")}
             </button>
           )
         }

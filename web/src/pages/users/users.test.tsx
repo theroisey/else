@@ -114,3 +114,19 @@ describe("Client users tab", () => {
     expect(await screen.findByText("Kullanıcı davet et")).toBeInTheDocument();
   });
 });
+
+describe("Users in English", () => {
+  it("renders cards and actions in en", async () => {
+    const { setLocale } = await import("../../i18n");
+    setLocale("en");
+    try {
+      api();
+      renderAt("/users", "/users", <UsersPage me={meAs("admin")} />);
+      expect(await screen.findByRole("heading", { name: /Admins\s*1/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Invite" })).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "View as" }).length).toBeGreaterThan(0);
+    } finally {
+      setLocale("tr");
+    }
+  });
+});

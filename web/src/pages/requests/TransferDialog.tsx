@@ -6,6 +6,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Choice } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { useErrorToast } from "../common";
+import { t } from "../../i18n";
 
 /** Demo `A.transfer`, with an explicit partner choice for a dev request. */
 export function TransferDialog({ open, q, onClose }: { open: boolean; q: RequestDetail; onClose: () => void }) {
@@ -24,7 +25,7 @@ export function TransferDialog({ open, q, onClose }: { open: boolean; q: Request
     try {
       await w.run(`/api/requests/${q.id}/handover`, toPartner ? { partner_id: chosen } : {});
       onClose();
-      toast("Talep devredildi");
+      toast(t("req.transferred"));
     } catch (e) {
       fail(e);
     }
@@ -32,13 +33,13 @@ export function TransferDialog({ open, q, onClose }: { open: boolean; q: Request
   return (
     <Dialog
       open={open}
-      title={toPartner ? "Ortağa devret" : "Yazılıma devret"}
+      title={toPartner ? t("req.toPartner") : t("req.toDev")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending || (toPartner && !chosen)} onClick={submit}>
-            Devret
+            {t("req.transfer")}
           </Button>
         </>
       }
@@ -46,17 +47,17 @@ export function TransferDialog({ open, q, onClose }: { open: boolean; q: Request
       {toPartner ? (
         targets.length ? (
           <Choice
-            label="Ortak"
+            label={t("role.partner")}
             name="partner"
             value={chosen}
             onChange={setPartner}
             options={targets.map((p) => [p.id, p.name] as [string, string])}
           />
         ) : (
-          <p className="note">Bu müşterinin ortağı yok.</p>
+          <p className="note">{t("req.noPartner")}</p>
         )
       ) : (
-        <p className="note">Talep yazılım ekibine devredilecek ve yeniden “Yeni” olacak.</p>
+        <p className="note">{t("req.toDevNote")}</p>
       )}
     </Dialog>
   );

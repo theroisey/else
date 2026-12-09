@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, csrfToken } from "./client";
+import { intlLocale, t } from "../i18n";
 
 export type ReqStatus = "new" | "review" | "working" | "info" | "approval" | "done" | "cancelled";
 export type ReqType = "bug" | "change" | "new" | "ads" | "question";
@@ -150,9 +151,11 @@ export async function uploadFile(file: File, clientId: string): Promise<FileMeta
   return data as FileMeta;
 }
 
-/** Demo size label: "1,4 MB" or "320 KB". */
+/** Demo size label: "1,4 MB" or "320 KB", with the active locale's decimal mark and unit. */
 export const fileSize = (n: number) =>
-  n > 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+  n > 1048576
+    ? t("file.mb", { n: new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n / 1048576) })
+    : t("file.kb", { n: Math.max(1, Math.round(n / 1024)) });
 
 export type UserRow = {
   id: string;

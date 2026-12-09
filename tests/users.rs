@@ -284,7 +284,15 @@ async fn view_as_reads_as_target_and_blocks_writes() {
         .await;
     assert_eq!(s, 200);
 
+    // The viewer keeps their own language while viewing someone in another one.
+    exec(
+        &t.state,
+        "UPDATE users SET locale = CASE WHEN role = 'partner' THEN 'de' ELSE 'en' END",
+    )
+    .await;
     let (_, me, _) = req("GET", "/api/me").cookie(&cookie).send(&t.router).await;
+    assert_eq!(me["locale"], "en");
+    assert!(me["view_as"].get("locale").is_none());
     assert_eq!(me["view_as"]["id"], partner_id);
     assert_eq!(me["view_as"]["role"], "partner");
     assert_eq!(me["role"], "admin");

@@ -72,21 +72,21 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
   ];
   return (
     <>
-      <Back to="/requests" label="Talepler" />
-      <Head title={q.title} sub={`#${q.number} · ${short(q.client_name)} · ${q.opened_by_name ?? "—"} açtı, ${fd(q.created_at)}`} />
+      <Back to="/requests" label={t("nav.requests")} />
+      <Head title={q.title} sub={`#${q.number} · ${short(q.client_name)} · ${t("req.openedBy", { name: q.opened_by_name ?? "—", date: fd(q.created_at) })}`} />
       <div className="rq">
         <div className="thread">
           <Thread
             q={q}
             meId={meId}
             busy={act.pending}
-            onApprove={() => run("approve", {}, "Teşekkürler, talep tamamlandı")}
+            onApprove={() => run("approve", {}, t("req.thanks"))}
             onRevise={() => setDialog("revise")}
           />
           {closed ? (
             <div className="note">
               <Icon icon={faLock} />
-              <span>Bu talep kapandı. Yeni bir konu için yeni talep açabilirsiniz.</span>
+              <span>{t("req.closed")}</span>
             </div>
           ) : (
             <Compose q={q} />
@@ -94,14 +94,14 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
         </div>
         <aside className="card meta">
           <header className="ch">
-            <h2>Ayrıntılar</h2>
+            <h2>{t("req.details")}</h2>
             <ReqBadge status={q.status} />
           </header>
           <div className="cb">
             <dl>
-              <dt>Kime</dt>
+              <dt>{t("req.to")}</dt>
               <dd>{q.target === "dev" ? t("req.dev") : q.partner_name}</dd>
-              <dt>Atanan</dt>
+              <dt>{t("req.assignee")}</dt>
               <dd>
                 {q.assignee_name ? (
                   <span className="cellu" style={{ justifyContent: "flex-end" }}>
@@ -112,18 +112,18 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
                   <span className="muted">—</span>
                 )}
               </dd>
-              <dt>Tür</dt>
+              <dt>{t("req.type")}</dt>
               <dd>{t(`req.type.${q.type}`)}</dd>
-              <dt>Öncelik</dt>
+              <dt>{t("req.priority")}</dt>
               <dd>{q.priority === "urgent" ? <span className="neg">{t("req.priority.urgent")}</span> : t("req.priority.normal")}</dd>
-              <dt>Açılış</dt>
+              <dt>{t("req.opened")}</dt>
               <dd>{fd(q.created_at)}</dd>
             </dl>
           </div>
           {handler && (
             <div className="acts2">
               <SelectField
-                label="Durum"
+                label={t("common.status")}
                 name="st"
                 value={q.status}
                 options={statusOptions}
@@ -131,33 +131,33 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
               />
               {role === "admin" && q.target === "dev" && (
                 <SelectField
-                  label="Atanan"
+                  label={t("req.assignee")}
                   name="as"
                   value={q.assignee_id ?? ""}
                   options={[{ value: "", label: t("req.unassigned") }, ...admins.map((a) => ({ value: a.id, label: a.name }))]}
                   onChange={(v) =>
                     v !== (q.assignee_id ?? "") &&
-                    run("assign", { assignee_id: v || null }, v ? "Atandı ve görevlerine eklendi" : undefined)
+                    run("assign", { assignee_id: v || null }, v ? t("req.assignedToast") : undefined)
                   }
                 />
               )}
               <Button variant="pri" disabled={q.status === "approval"} onClick={() => setDialog("deliver")}>
                 <Icon icon={faBoxOpen} />
-                Teslim et
+                {t("req.deliver")}
               </Button>
               <Button onClick={() => setDialog("transfer")}>
                 <Icon icon={faRightLeft} />
-                {q.target === "dev" ? "Ortağa devret" : "Yazılıma devret"}
+                {q.target === "dev" ? t("req.toPartner") : t("req.toDev")}
               </Button>
-              <Button variant="ghost" className="danger" disabled={act.pending} onClick={() => run("cancel", {}, "Talep iptal edildi")}>
-                Talebi iptal et
+              <Button variant="ghost" className="danger" disabled={act.pending} onClick={() => run("cancel", {}, t("act.request.cancel"))}>
+                {t("req.cancel")}
               </Button>
             </div>
           )}
           {q.requester_side && !closed && !q.can_handle && (
             <div className="acts2">
-              <Button variant="ghost" className="danger" disabled={act.pending} onClick={() => run("cancel", {}, "Talep geri çekildi")}>
-                Talebi geri çek
+              <Button variant="ghost" className="danger" disabled={act.pending} onClick={() => run("cancel", {}, t("req.withdrawn"))}>
+                {t("req.withdraw")}
               </Button>
             </div>
           )}
@@ -194,12 +194,12 @@ function Compose({ q }: { q: RequestDetail }) {
   };
   return (
     <form className="compose" onSubmit={send}>
-      <textarea aria-label="Mesaj" placeholder="Bir yanıt yazın…" value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea aria-label={t("req.message")} placeholder={t("req.replyPlaceholder")} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="cr">
         <FilePicker compact clientId={q.client_id} files={files} onChange={setFiles} onBusy={setUploading} />
         <Button variant="pri" size="sm" type="submit" disabled={w.pending || uploading}>
           <Icon icon={faPaperPlane} />
-          Gönder
+          {t("req.sendReply")}
         </Button>
       </div>
     </form>

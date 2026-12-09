@@ -8,7 +8,8 @@ import { Choice, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { useErrorToast } from "../common";
 import { AssigneeField, ClientField } from "./fields";
-import { WEEKDAYS } from "./rule";
+import { weekdayNames } from "./rule";
+import { t } from "../../i18n";
 
 const int = (s: string) => (/^\d+$/.test(s) ? Number(s) : NaN);
 
@@ -47,50 +48,59 @@ export function NewRecurringDialog({ open, me, onClose }: { open: boolean; me: M
       });
       setTitle("");
       onClose();
-      toast("Tekrarlayan görev eklendi");
+      toast(t("task.recurringAdded"));
     } catch (e) {
       fail(e);
     }
   };
-  const unit = { daily: "gün", weekly: "hafta", monthly: "ay" }[freq];
   return (
     <Dialog
       open={open}
-      title="Tekrarlayan görev"
+      title={t("task.recurringTask")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending || !valid} onClick={submit}>
-            Ekle
+            {t("common.add")}
           </Button>
         </>
       }
     >
-      <TextField label="Görev" value={title} onChange={setTitle} required maxLength={200} />
+      <TextField label={t("task.task")} value={title} onChange={setTitle} required maxLength={200} />
       <Choice
-        label="Tekrar"
+        label={t("task.repeat")}
         name="f"
         value={freq}
         onChange={setFreq}
         options={[
-          ["daily", "Her gün"],
-          ["weekly", "Her hafta"],
-          ["monthly", "Her ay"],
+          ["daily", t("rule.daily")],
+          ["weekly", t("task.weekly")],
+          ["monthly", t("task.monthly")],
         ]}
       />
       <div className="grid2">
-        <TextField label="Aralık" type="number" min={1} max={365} value={interval} onChange={setEvery} hint={`Kaç ${unit}da bir`} />
+        <TextField
+          label={t("task.interval")}
+          type="number"
+          min={1}
+          max={365}
+          value={interval}
+          onChange={setEvery}
+          hint={t(`task.every.${freq}`)}
+        />
         {freq === "weekly" && (
           <SelectField
-            label="Gün"
+            label={t("task.weekday")}
             name="w"
             value={weekday}
             onChange={setWeekday}
-            options={WEEKDAYS.map((d, i) => ({ value: String(i + 1), label: d[0].toLocaleUpperCase("tr") + d.slice(1) }))}
+            options={weekdayNames().map((d, i) => ({ value: String(i + 1), label: d }))}
           />
         )}
-        {freq === "monthly" && <TextField label="Ayın günü" type="number" min={1} max={31} value={monthday} onChange={setMonthday} />}
+        {freq === "monthly" && (
+          <TextField label={t("task.monthday")} type="number" min={1} max={31} value={monthday} onChange={setMonthday} />
+        )}
         <AssigneeField me={me} value={assignee} onChange={setAssignee} />
         <ClientField value={client} onChange={setClient} />
       </div>

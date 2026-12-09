@@ -9,6 +9,7 @@ import { Icon } from "../../ui/Icon";
 import { Back, Head, useErrorToast } from "../common";
 import { MoveDialog } from "./MoveDialog";
 import { PartnerView } from "./PartnerView";
+import { t } from "../../i18n";
 
 /** Demo `P.partner`. */
 export function PartnerPage(_: { me: Me }) {
@@ -30,15 +31,15 @@ export function PartnerPage(_: { me: Me }) {
   };
   return (
     <>
-      <Back to="/partners" label="Ortaklar" />
+      <Back to="/partners" label={t("nav.partners")} />
       <Head title={p.name} sub={p.email}>
         <Button onClick={viewAs}>
           <Icon icon={faEye} />
-          Gözünden gör
+          {t("user.viewAs")}
         </Button>
         <Button variant="pri" onClick={() => setMoving(true)}>
           <Icon icon={faPlus} />
-          Hesap ödemesi
+          {t("partner.move")}
         </Button>
       </Head>
       <PartnerView p={p} own={false} />
@@ -53,7 +54,7 @@ export function AccountPage({ me }: { me: Me }) {
   const { data: p } = usePartner(id);
   return (
     <>
-      <Head title="Kazançlarım" sub="Ortak olduğunuz hizmetlerden kazancınız ve Roisey ile hesap hareketleriniz." />
+      <Head title={t("nav.earnings")} sub={t("partner.accountLead")} />
       {p && <PartnerView p={p} own />}
     </>
   );

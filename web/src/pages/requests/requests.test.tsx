@@ -189,3 +189,28 @@ describe("NewRequestDialog", () => {
     expect(await screen.findByText("Bu müşterinin ortağı yok.")).toBeInTheDocument();
   });
 });
+
+describe("RequestsPage in French", () => {
+  it("renders segments, headers and lead in fr", async () => {
+    const { setLocale } = await import("../../i18n");
+    setLocale("fr");
+    try {
+      mockApi({ "GET /api/requests?filter=open": { rows: [row()], counts } });
+      renderAt("/requests", "/requests", <RequestsPage me={meAs("admin")} />);
+      expect(await screen.findByText("Sepet açılmıyor")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Demandes" })).toBeInTheDocument();
+      expect(screen.getByText("Toutes les demandes des clients.")).toBeInTheDocument();
+      expect(screen.getAllByRole("tab").map((b) => b.textContent)).toEqual([
+        "Ouvertes2",
+        "Non assignées1",
+        "Logiciel1",
+        "Partenaires1",
+        "Terminées1",
+        "Tout3",
+      ]);
+      expect(screen.getByRole("button", { name: /Nouvelle demande/ })).toBeInTheDocument();
+    } finally {
+      setLocale("tr");
+    }
+  });
+});

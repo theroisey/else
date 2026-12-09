@@ -217,3 +217,26 @@ describe("work errors", () => {
     }
   });
 });
+
+describe("ruleLabel per locale", () => {
+  it("writes weekdays and ordinals in fr, en and de", async () => {
+    const { setLocale } = await import("../../i18n");
+    const weekly = { freq: "weekly" as const, interval: 1, weekday: 1, monthday: null };
+    const monthly = { freq: "monthly" as const, interval: 1, weekday: null, monthday: 1 };
+    try {
+      setLocale("fr");
+      expect(ruleLabel(weekly)).toBe("Chaque lundi");
+      expect(ruleLabel(monthly)).toBe("Chaque mois le 1er");
+      expect(ruleLabel({ ...monthly, interval: 3, monthday: 26 })).toBe("Tous les 3 mois le 26");
+      setLocale("en");
+      expect(ruleLabel({ ...weekly, interval: 2, weekday: 7 })).toBe("Every 2 weeks on Sunday");
+      expect(ruleLabel({ ...monthly, monthday: 22 })).toBe("Monthly on the 22nd");
+      expect(ruleLabel({ ...monthly, monthday: 12 })).toBe("Monthly on the 12th");
+      setLocale("de");
+      expect(ruleLabel(weekly)).toBe("Jeden Montag");
+      expect(ruleLabel({ freq: "daily", interval: 2, weekday: null, monthday: null })).toBe("Alle 2 Tage");
+    } finally {
+      setLocale("tr");
+    }
+  });
+});

@@ -3,7 +3,17 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CODE_FILE, E2E_DIR, PROJECTS, adminEmail, moneyAdminEmail, reqAdminEmail, surfAdminEmail, workAdminEmail } from "./paths.mjs";
+import {
+  CODE_FILE,
+  E2E_DIR,
+  PROJECTS,
+  adminEmail,
+  moneyAdminEmail,
+  reqAdminEmail,
+  surfAdminEmail,
+  visAdminEmail,
+  workAdminEmail,
+} from "./paths.mjs";
 
 const port = process.argv[2] ?? "18090";
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -29,6 +39,7 @@ for (const p of PROJECTS) {
   execFileSync(bin, ["create-admin", "--email", reqAdminEmail(p), "--name", `Ezgi Talep ${p}`, "--force"], { env, stdio: "inherit" });
   execFileSync(bin, ["create-admin", "--email", workAdminEmail(p), "--name", `Ece İş ${p}`, "--force"], { env, stdio: "inherit" });
   execFileSync(bin, ["create-admin", "--email", surfAdminEmail(p), "--name", `Ebru Yüzey ${p}`, "--force"], { env, stdio: "inherit" });
+  execFileSync(bin, ["create-admin", "--email", visAdminEmail(p), "--name", `Vera Görsel ${p}`, "--force"], { env, stdio: "inherit" });
 }
 const child = spawn(bin, ["serve"], { env, stdio: "inherit" });
 const stop = () => child.kill("SIGINT");

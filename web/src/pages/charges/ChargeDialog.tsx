@@ -10,6 +10,7 @@ import { useToast } from "../../ui/Toast";
 import { Cav, ChargeBadge, chargeTitle, fd, roleOf, useErrorToast } from "../common";
 import { PayDialog } from "./PayDialog";
 import { RefundDialog } from "./RefundDialog";
+import { t } from "../../i18n";
 
 /** Demo `A.charge`: summary, payments and refunds, and admin actions. */
 export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; onClose: () => void }) {
@@ -20,14 +21,19 @@ export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; o
   const cancel = useWrite<object, Charge>("POST");
   const [paying, setPaying] = useState(false);
   const [refunding, setRefunding] = useState(false);
-  if (!ch || !id) return <Dialog open={false} title="" onClose={onClose}>{null}</Dialog>;
+  if (!ch || !id)
+    return (
+      <Dialog open={false} title="" onClose={onClose}>
+        {null}
+      </Dialog>
+    );
   const entries = ch.entries ?? [];
   const doCancel = async () => {
     try {
       cancel.fresh();
       await cancel.run(`/api/charges/${ch.id}/cancel`, {});
       onClose();
-      toast("Borç iptal edildi");
+      toast(t("charge.cancelledToast"));
     } catch (e) {
       fail(e);
     }
@@ -43,19 +49,19 @@ export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; o
             <>
               {ch.net_paid === 0 && ch.status !== "cancelled" && (
                 <Button variant="ghost" className="danger" onClick={doCancel}>
-                  Borcu iptal et
+                  {t("charge.cancel")}
                 </Button>
               )}
               {ch.net_paid > 0 && (
                 <Button onClick={() => setRefunding(true)}>
                   <Icon icon={faRotateLeft} />
-                  İade
+                  {t("charge.refund")}
                 </Button>
               )}
               {ch.remaining > 0 && (
                 <Button variant="pri" onClick={() => setPaying(true)}>
                   <Icon icon={faPlus} />
-                  Ödeme gir
+                  {t("today.enterPayment")}
                 </Button>
               )}
             </>
@@ -73,21 +79,21 @@ export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; o
         </div>
         <div className="summary">
           <div>
-            <span>Tutar</span>
+            <span>{t("money.amount")}</span>
             <b>{formatMinor(ch.amount, ch.currency)}</b>
           </div>
           <div>
-            <span>Ödenen</span>
+            <span>{t("charge.paidAmount")}</span>
             <b>{formatMinor(ch.net_paid, ch.currency)}</b>
           </div>
           <div>
-            <span>Kalan</span>
+            <span>{t("money.remaining")}</span>
             <b>{formatMinor(ch.remaining, ch.currency)}</b>
           </div>
         </div>
         <div className="card flat">
           <header className="ch">
-            <h2>Ödemeler</h2>
+            <h2>{t("nav.payments")}</h2>
           </header>
           {entries.length ? (
             <ul className="rows">
@@ -98,7 +104,7 @@ export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; o
                       <Icon icon={p.kind === "refund" ? faRotateLeft : faCheck} />
                     </span>
                     <div>
-                      <div className="t">{p.kind === "refund" ? "İade" : "Ödeme"}</div>
+                      <div className="t">{p.kind === "refund" ? t("charge.refund") : t("charge.payment")}</div>
                       <div className="d">
                         {fd(p.date)}
                         {p.reason ? ` · ${p.reason}` : ""}
@@ -113,13 +119,13 @@ export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; o
               ))}
             </ul>
           ) : (
-            <div className="empty">Henüz ödeme yok.</div>
+            <div className="empty">{t("charge.noPaymentsYet")}</div>
           )}
         </div>
         {admin && (
           <p className="note">
             <Icon icon={faCircleInfo} />
-            <span>Ödemeler silinmez. Yanlış bir ödeme iade kaydıyla düzeltilir.</span>
+            <span>{t("charge.appendOnly")}</span>
           </p>
         )}
       </Dialog>

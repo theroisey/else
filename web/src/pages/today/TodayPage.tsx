@@ -26,19 +26,13 @@ import { Kpi } from "../../ui/Kpi";
 import { ChargeDialog } from "../charges/ChargeDialog";
 import { ChargesTable } from "../charges/ChargesTable";
 import { PayDialog } from "../charges/PayDialog";
-import { Card, Cav, chargeTitle, daysBetween, fd, Head, MONTHS, roleOf, short, todayIso } from "../common";
+import { Card, Cav, chargeTitle, dayName, daysBetween, fd, Head, monthName, roleOf, short, todayIso } from "../common";
 import { balanceText } from "../partners/PartnerView";
+import { t } from "../../i18n";
 import { NewRequestDialog } from "../requests/NewRequestDialog";
 import { ReqBadge } from "../requests/labels";
 import { ReminderRows } from "../tasks/ReminderRows";
 import { TaskRows } from "../tasks/TaskRows";
-
-const DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
-/** Demo `dayName`: "Çarşamba, 9 Aralık 2026". */
-export function dayName(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return `${DAYS[new Date(y, m - 1, d).getDay()]}, ${d} ${MONTHS[m - 1]} ${y}`;
-}
 
 const WAITING = new Set(["new", "review", "info", "approval"]);
 const remaining = (list: Charge[]): Total[] => sumByCurrency(list, (c) => [c.currency, c.remaining]);
@@ -47,8 +41,8 @@ const net = (list: HistoryEntry[]): Total[] => sumByCurrency(list, (h) => [h.cur
 /** "3 ödeme · 1 iade": refunds are counted on their own, not as payments. */
 const payCount = (list: HistoryEntry[]) => {
   const refunds = list.filter((h) => h.kind === "refund").length;
-  const text = `${list.length - refunds} ödeme`;
-  return refunds ? `${text} · ${refunds} iade` : text;
+  const text = t("today.payments", { n: list.length - refunds });
+  return refunds ? `${text} · ${t("today.refunds", { n: refunds })}` : text;
 };
 
 /** Demo `more()`: a link to the full page. */
@@ -56,7 +50,7 @@ function More({ to }: { to: string }) {
   const nav = useNavigate();
   return (
     <button type="button" className="lnk" onClick={() => nav(to)}>
-      Tümü
+      {t("common.all")}
       <Icon icon={faArrowRight} />
     </button>
   );
@@ -65,7 +59,7 @@ function More({ to }: { to: string }) {
 /** Demo `reqRows`. */
 function RequestRows({ list }: { list: RequestRow[] }) {
   const nav = useNavigate();
-  if (!list.length) return <Empty>Talep bulunmuyor.</Empty>;
+  if (!list.length) return <Empty>{t("req.none")}</Empty>;
   return (
     <ul className="rows">
       {list.map((r) => (
@@ -75,7 +69,7 @@ function RequestRows({ list }: { list: RequestRow[] }) {
             <div style={{ minWidth: 0 }}>
               <div className="t">{r.title}</div>
               <div className="d">
-                #{r.number} · {short(r.client_name)} · {r.target === "dev" ? "Yazılım" : "Ortak"}
+                #{r.number} · {short(r.client_name)} · {r.target === "dev" ? t("req.software") : t("role.partner")}
               </div>
             </div>
           </div>
@@ -89,7 +83,7 @@ function RequestRows({ list }: { list: RequestRow[] }) {
 /** Demo admin card `Vadesi geçen ödemeler`: oldest five with days overdue. */
 function OverdueRows({ list, onOpen }: { list: Charge[]; onOpen: (c: Charge) => void }) {
   const today = todayIso();
-  if (!list.length) return <Empty icon={faCheck}>Vadesi geçen ödeme yok.</Empty>;
+  if (!list.length) return <Empty icon={faCheck}>{t("today.noOverdue")}</Empty>;
   const top = [...list].sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 5);
   return (
     <ul className="rows">
@@ -104,7 +98,7 @@ function OverdueRows({ list, onOpen }: { list: Charge[]; onOpen: (c: Charge) => 
           </div>
           <div className="num">
             <b className="neg">{formatMinor(c.remaining, c.currency)}</b>
-            <div className="small muted">{daysBetween(c.due_date, today)} gün</div>
+            <div className="small muted">{t("today.days", { n: daysBetween(c.due_date, today) })}</div>
           </div>
         </li>
       ))}
@@ -152,43 +146,52 @@ function AdminToday({ me }: { me: Me }) {
   const owe = sumByCurrency(balances, (b) => [b.currency, b.balance > 0 ? b.balance : 0]);
   const due = sumByCurrency(balances, (b) => [b.currency, b.balance < 0 ? -b.balance : 0]);
   const waiting = (reqs?.rows ?? []).filter((r) => WAITING.has(r.status));
-  const todays = tasks.filter((t) => !t.done && t.due_date != null && t.due_date <= today);
+  const todays = tasks.filter((x) => !x.done && x.due_date != null && x.due_date <= today);
   return (
     <>
-      <Head title={`Günaydın, ${short(me.name)}`} sub={dayName(today)}>
+      <Head title={t("today.morning", { name: short(me.name) })} sub={dayName(today)}>
         {!readOnly && (
           <>
             <Button onClick={() => setAsking(true)}>
               <Icon icon={faPlus} />
-              Talep
+              {t("today.request")}
             </Button>
             <Button variant="pri" onClick={() => setPaying(true)}>
               <Icon icon={faPlus} />
-              Ödeme gir
+              {t("today.enterPayment")}
             </Button>
           </>
         )}
       </Head>
       <div className="kpis">
-        <Kpi icon={faArrowDownLong} label="Müşterilerden alınacak" sub={`${openRows.length} açık borç`}>
+        <Kpi icon={faArrowDownLong} label={t("today.receivable")} sub={t("today.openCharges", { n: openRows.length })}>
           <CurrencyLines totals={open?.remaining ?? []} />
         </Kpi>
         <Kpi
           icon={faClock}
-          label="Vadesi geçen"
-          sub={`${overRows.length} borç gecikmede`}
+          label={t("today.overdue")}
+          sub={t("today.lateCharges", { n: overRows.length })}
           tone="da"
           bar={openRows.length ? (overRows.length / openRows.length) * 100 : 0}
         >
           <CurrencyLines totals={over?.remaining ?? []} />
         </Kpi>
-        <Kpi icon={faCheck} label={`${MONTHS[Number(today.slice(5, 7)) - 1]} tahsilatı`} sub={payCount(pays)} tone="ok">
+        <Kpi
+          icon={faCheck}
+          label={t("today.collected", { month: monthName(Number(today.slice(5, 7)) - 1) })}
+          sub={payCount(pays)}
+          tone="ok"
+        >
           <CurrencyLines totals={net(pays)} />
         </Kpi>
         <Kpi
           icon={faHandshake}
-          label="Ortaklara ödenecek"
-          sub={due.length ? `Alınacak: ${due.map((t) => formatMinor(t.amount, t.currency)).join(", ")}` : `${partners.length} ortak`}
+          label={t("today.toPartners")}
+          sub={
+            due.length
+              ? t("today.fromPartners", { list: due.map((x) => formatMinor(x.amount, x.currency)).join(", ") })
+              : t("today.partnerCount", { n: partners.length })
+          }
           tone="ac"
         >
           <CurrencyLines totals={owe} />
@@ -197,20 +200,20 @@ function AdminToday({ me }: { me: Me }) {
       <Layout
         left={
           <>
-            <Card title="Vadesi geçen ödemeler" link={<More to="/charges" />}>
+            <Card title={t("today.overduePayments")} link={<More to="/charges" />}>
               <OverdueRows list={overRows} onOpen={(c) => setOpenCharge(c.id)} />
             </Card>
-            <Card title="Bugünün görevleri" link={<More to="/tasks" />}>
+            <Card title={t("today.todaysTasks")} link={<More to="/tasks" />}>
               <TaskRows list={todays} me={me} />
             </Card>
           </>
         }
         right={
           <>
-            <Card title="Cevap bekleyen talepler" link={<More to="/requests" />}>
+            <Card title={t("today.waiting")} link={<More to="/requests" />}>
               <RequestRows list={waiting} />
             </Card>
-            <Card title="Yaklaşan hatırlatıcılar" link={<More to="/tasks" />}>
+            <Card title={t("today.reminders")} link={<More to="/tasks" />}>
               <ReminderRows list={reminders} me={me} />
             </Card>
           </>
@@ -244,27 +247,33 @@ function PartnerToday({ me }: { me: Me }) {
   const active = (reqs?.rows ?? []).filter((r) => r.status !== "done" && r.status !== "cancelled");
   return (
     <>
-      <Head title={`Günaydın, ${short(name)}`} sub={dayName(todayIso())}>
+      <Head title={t("today.morning", { name: short(name) })} sub={dayName(todayIso())}>
         {!readOnly && (
           <Button variant="pri" onClick={() => setAsking(true)}>
             <Icon icon={faPlus} />
-            Talep
+            {t("today.request")}
           </Button>
         )}
       </Head>
       <div className="kpis">
         {(p?.balances ?? []).map((b) => (
-          <Kpi key={b.currency} icon={faWallet} label={`Bakiyeniz · ${b.currency}`} sub={balanceText(b.balance, true)} tone="ac">
+          <Kpi
+            key={b.currency}
+            icon={faWallet}
+            label={t("today.yourBalance", { cur: b.currency })}
+            sub={balanceText(b.balance, true)}
+            tone="ac"
+          >
             <div className="cu">{formatMinor(Math.abs(b.balance), b.currency)}</div>
           </Kpi>
         ))}
-        <Kpi icon={faArrowDownLong} label="Müşterilerinizden alınacak" sub="Yalnızca ortak hizmetler">
+        <Kpi icon={faArrowDownLong} label={t("today.yourReceivable")} sub={t("today.sharedOnly")}>
           <CurrencyLines totals={open?.remaining ?? []} />
         </Kpi>
         <Kpi
           icon={faClock}
-          label="Vadesi geçen"
-          sub={`${overRows.length} borç`}
+          label={t("today.overdue")}
+          sub={t("today.charges", { n: overRows.length })}
           tone="da"
           bar={openRows.length ? (overRows.length / openRows.length) * 100 : 0}
         >
@@ -274,20 +283,20 @@ function PartnerToday({ me }: { me: Me }) {
       <Layout
         left={
           <>
-            <Card title="Müşterilerinizin talepleri" link={<More to="/requests" />}>
+            <Card title={t("today.yourClientsRequests")} link={<More to="/requests" />}>
               <RequestRows list={active} />
             </Card>
-            <Card title="Vadesi geçen ödemeler">
+            <Card title={t("today.overduePayments")}>
               <ChargesTable list={overRows} onOpen={(c) => setOpenCharge(c.id)} />
             </Card>
           </>
         }
         right={
           <>
-            <Card title="Görevleriniz" link={<More to="/tasks" />}>
-              <TaskRows list={tasks.filter((t) => !t.done && t.assignee_id === self)} me={me} />
+            <Card title={t("today.yourTasks")} link={<More to="/tasks" />}>
+              <TaskRows list={tasks.filter((x) => !x.done && x.assignee_id === self)} me={me} />
             </Card>
-            <Card title="Hatırlatıcılarınız">
+            <Card title={t("today.yourReminders")}>
               <ReminderRows list={reminders.filter((r) => r.owner_id === self)} me={me} />
             </Card>
           </>
@@ -317,42 +326,42 @@ function ClientToday({ me }: { me: Me }) {
   const last = history.slice(0, 5);
   return (
     <>
-      <Head title={`Hoş geldiniz, ${short(name)}`} sub={firm}>
+      <Head title={t("today.welcome", { name: short(name) })} sub={firm}>
         {!readOnly && (
           <Button variant="pri" onClick={() => setAsking(true)}>
             <Icon icon={faPlus} />
-            Yeni talep
+            {t("today.newRequest")}
           </Button>
         )}
       </Head>
       <div className="kpis">
-        <Kpi icon={faFileInvoice} label="Açık bakiye" sub={`${unpaid.length} ödenmemiş borç`}>
-          <CurrencyLines totals={remaining(unpaid)} empty="Borcunuz yok" />
+        <Kpi icon={faFileInvoice} label={t("today.openBalance")} sub={t("today.unpaid", { n: unpaid.length })}>
+          <CurrencyLines totals={remaining(unpaid)} empty={t("today.noDebt")} />
         </Kpi>
         <Kpi
           icon={faClock}
-          label="Vadesi geçen"
-          sub={over.length ? `${over.length} ödeme gecikmede` : "Her şey zamanında"}
+          label={t("today.overdue")}
+          sub={over.length ? t("today.latePayments", { n: over.length }) : t("today.onTime")}
           tone={over.length ? "da" : "ok"}
         >
-          <CurrencyLines totals={remaining(over)} empty="Yok" />
+          <CurrencyLines totals={remaining(over)} empty={t("common.none")} />
         </Kpi>
-        <Kpi icon={faInbox} label="Açık talepler" sub={`${approval} tanesi onayınızı bekliyor`} tone="ac">
+        <Kpi icon={faInbox} label={t("today.openRequests")} sub={t("today.awaitingYou", { n: approval })} tone="ac">
           <div>{active.length}</div>
         </Kpi>
       </div>
       <Layout
         left={
-          <Card title="Ödenmemiş borçlar" link={<More to="/charges" />}>
+          <Card title={t("today.unpaidCharges")} link={<More to="/charges" />}>
             <ChargesTable list={unpaid} showClient={false} onOpen={(c) => setOpenCharge(c.id)} />
           </Card>
         }
         right={
           <>
-            <Card title="Talepleriniz" link={<More to="/requests" />}>
+            <Card title={t("today.yourRequests")} link={<More to="/requests" />}>
               <RequestRows list={all.slice(0, 5)} />
             </Card>
-            <Card title="Son ödemeleriniz">
+            <Card title={t("today.lastPayments")}>
               {last.length ? (
                 <ul className="rows">
                   {last.map((h, i) => (
@@ -371,7 +380,7 @@ function ClientToday({ me }: { me: Me }) {
                           <div className="t">{h.description}</div>
                           <div className="d">
                             {fd(h.date)}
-                            {h.kind === "refund" ? " · iade" : ""}
+                            {h.kind === "refund" ? ` · ${t("today.refund")}` : ""}
                           </div>
                         </div>
                       </div>
@@ -383,7 +392,7 @@ function ClientToday({ me }: { me: Me }) {
                   ))}
                 </ul>
               ) : (
-                <Empty>Ödeme yok.</Empty>
+                <Empty>{t("today.noPayments")}</Empty>
               )}
             </Card>
           </>

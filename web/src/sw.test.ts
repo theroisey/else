@@ -46,6 +46,19 @@ describe("service worker", () => {
     expect(w.shown[0].opts.data.u).toBe("/tasks?t=rem");
   });
 
+  it("labels in the recipient's language, falling back to Turkish", async () => {
+    const w = loadWorker();
+    for (const l of ["de", "en", "xx", undefined]) {
+      let done: Promise<unknown> = Promise.resolve();
+      w.listeners.push({
+        data: { json: () => ({ n: 7, k: "created", u: "/requests/r1", l }) },
+        waitUntil: (p: Promise<unknown>) => (done = p),
+      });
+      await done;
+    }
+    expect(w.shown.map((s) => s.opts.body)).toEqual(["#7 · Neue Anfrage", "#7 · New request", "#7 · Yeni talep", "#7 · Yeni talep"]);
+  });
+
   it("opens only same-origin URLs on click", async () => {
     const w = loadWorker();
     let done: Promise<unknown> = Promise.resolve();

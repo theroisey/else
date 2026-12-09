@@ -173,3 +173,21 @@ describe("Today", () => {
     expect(screen.getByRole("button", { name: "Yeni talep" })).toBeInTheDocument();
   });
 });
+
+describe("Today in English", () => {
+  it("renders the admin screen in en", async () => {
+    const { setLocale } = await import("../../i18n");
+    setLocale("en");
+    try {
+      adminApi();
+      renderAt("/", "/", <TodayPage me={meAs("admin", { locale: "en" })} />);
+      expect(await screen.findByRole("heading", { name: "Good morning, Ayşe" })).toBeInTheDocument();
+      expect(screen.getByText("Wednesday, 9 December 2026")).toBeInTheDocument();
+      const open = screen.getByText("Due from clients").closest(".kpi") as HTMLElement;
+      expect(await within(open).findByText("€1,000.00")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Enter payment" })).toBeInTheDocument();
+    } finally {
+      setLocale("tr");
+    }
+  });
+});

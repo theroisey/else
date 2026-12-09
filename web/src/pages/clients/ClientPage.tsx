@@ -24,6 +24,7 @@ import { NewRequestDialog } from "../requests/NewRequestDialog";
 import { ReqBadge } from "../requests/labels";
 import { ClientUsersTab } from "../users/ClientUsersTab";
 import { AuditTable } from "../audit/AuditTable";
+import { t } from "../../i18n";
 
 type Tab = "ozet" | "hizmet" | "borc" | "talep" | "gorev" | "dosya" | "kisi" | "gecmis";
 
@@ -45,16 +46,16 @@ export function ClientPage({ me }: { me: Me }) {
   const clientReqs = (reqs?.rows ?? []).filter((r) => r.client_id === c.id);
   const openReqs = clientReqs.filter((r) => r.status !== "done" && r.status !== "cancelled");
   const tabs: [Tab, string][] = [
-    ["ozet", "Özet"],
-    ["hizmet", "Hizmetler"],
-    ["borc", "Borç ve ödemeler"],
-    ["talep", "Talepler"],
-    ...(role !== "client" ? ([["gorev", "Görevler"]] as [Tab, string][]) : []),
-    ["dosya", "Dosyalar"],
+    ["ozet", t("nav.summary")],
+    ["hizmet", t("nav.services")],
+    ["borc", t("nav.charges")],
+    ["talep", t("nav.requests")],
+    ...(role !== "client" ? ([["gorev", t("nav.tasks")]] as [Tab, string][]) : []),
+    ["dosya", t("nav.files")],
     ...(role === "admin"
       ? ([
-          ["kisi", "Kullanıcılar"],
-          ["gecmis", "Geçmiş"],
+          ["kisi", t("nav.users")],
+          ["gecmis", t("client.history")],
         ] as [Tab, string][])
       : []),
   ];
@@ -62,13 +63,13 @@ export function ClientPage({ me }: { me: Me }) {
   const overdueCount = openRows.filter((r) => r.status === "overdue").length;
   return (
     <>
-      <Back to="/clients" label={role === "admin" ? "Müşteriler" : "Müşterilerim"} />
+      <Back to="/clients" label={role === "admin" ? t("nav.clients") : t("nav.myClients")} />
       <Head title={c.name}>
         {role === "admin" && (
           <>
             <Button onClick={() => setEditing(true)}>
               <Icon icon={faPen} />
-              Düzenle
+              {t("common.edit")}
             </Button>
             <ClientPayButton clientId={c.id} />
           </>
@@ -79,23 +80,26 @@ export function ClientPage({ me }: { me: Me }) {
         {tab === "ozet" && (
           <>
             <div className="kpis">
-              <Kpi label={`Açık bakiye${role === "partner" ? " · ortak hizmetler" : ""}`} sub={`${openRows.length} açık borç`}>
+              <Kpi
+                label={role === "partner" ? t("client.openBalanceShared") : t("today.openBalance")}
+                sub={t("today.openCharges", { n: openRows.length })}
+              >
                 <CurrencyLines totals={c.open} />
               </Kpi>
               <Kpi
-                label="Vadesi geçen"
-                sub={`${overdueCount} borç`}
+                label={t("today.overdue")}
+                sub={t("today.charges", { n: overdueCount })}
                 tone="da"
                 bar={openRows.length ? (overdueCount / openRows.length) * 100 : 0}
               >
                 <CurrencyLines totals={c.overdue} />
               </Kpi>
-              <Kpi label="Aktif hizmet" sub={`${services.length} hizmetten`} tone="ac">
+              <Kpi label={t("client.activeServices")} sub={t("client.ofServices", { n: services.length })} tone="ac">
                 <div>{services.filter((s) => s.status === "active").length}</div>
               </Kpi>
             </div>
             <div className="grid2c">
-              <Card title="Hizmetler">
+              <Card title={t("nav.services")}>
                 {services.length ? (
                   <ul className="rows">
                     {services.map((s) => (
@@ -103,7 +107,7 @@ export function ClientPage({ me }: { me: Me }) {
                         <div>
                           <div className="t">{s.name}</div>
                           <div className="d">
-                            {s.frequency === "monthly" ? "Aylık" : "Tek seferlik"}
+                            {s.frequency === "monthly" ? t("service.monthly") : t("service.once")}
                             {role === "admin" && s.current.partner_name ? ` · ${s.current.partner_name}` : ""}
                           </div>
                         </div>
@@ -112,10 +116,10 @@ export function ClientPage({ me }: { me: Me }) {
                     ))}
                   </ul>
                 ) : (
-                  <Empty>Hizmet yok.</Empty>
+                  <Empty>{t("service.none")}</Empty>
                 )}
               </Card>
-              <Card title="Açık talepler">
+              <Card title={t("today.openRequests")}>
                 {openReqs.length ? (
                   <ul className="rows">
                     {openReqs.map((r) => (
@@ -123,7 +127,7 @@ export function ClientPage({ me }: { me: Me }) {
                         <div style={{ minWidth: 0 }}>
                           <div className="t">{r.title}</div>
                           <div className="d">
-                            #{r.number} · {r.target === "dev" ? "Yazılım" : "Ortak"}
+                            #{r.number} · {r.target === "dev" ? t("req.software") : t("role.partner")}
                           </div>
                         </div>
                         <ReqBadge status={r.status} />
@@ -131,7 +135,7 @@ export function ClientPage({ me }: { me: Me }) {
                     ))}
                   </ul>
                 ) : (
-                  <Empty icon={faInbox}>Açık talep yok.</Empty>
+                  <Empty icon={faInbox}>{t("client.noOpenRequests")}</Empty>
                 )}
               </Card>
             </div>
@@ -146,7 +150,7 @@ export function ClientPage({ me }: { me: Me }) {
               <p className="below">
                 <Button onClick={() => setAdding(true)}>
                   <Icon icon={faPlus} />
-                  Hizmet ekle
+                  {t("service.add")}
                 </Button>
               </p>
             )}
@@ -161,7 +165,7 @@ export function ClientPage({ me }: { me: Me }) {
             <p className="below">
               <Button onClick={() => setOpening(true)}>
                 <Icon icon={faPlus} />
-                Talep aç
+                {t("client.openRequest")}
               </Button>
             </p>
           </>

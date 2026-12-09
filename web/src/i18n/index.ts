@@ -1,13 +1,44 @@
+import type { Locale } from "../api/client";
+import { de } from "./de";
+import { en } from "./en";
+import { fr } from "./fr";
+import { ro } from "./ro";
 import { tr, type Key } from "./tr";
 
 export type { Key };
 
-/** Message for an API error code, or the generic one. */
-export function errorText(code: string): string {
-  return (tr as Record<string, string>)[`err.${code}`] ?? tr["err.internal"];
+/** One dictionary per locale (spec §2). tr is the source; the others are typed against it. */
+export const DICTS: Record<Locale, Record<Key, string>> = { tr, en, ro, de, fr };
+const INTL: Record<Locale, string> = { tr: "tr-TR", en: "en-GB", ro: "ro-RO", de: "de-DE", fr: "fr-FR" };
+
+let current: Locale = "tr";
+
+/** Called by `App` with the signed-in user's own locale (also during view-as). */
+export function setLocale(l: Locale) {
+  current = DICTS[l] ? l : "tr";
+  if (typeof document !== "undefined") document.documentElement.lang = current;
+}
+export const getLocale = () => current;
+/** The first browser language that Else speaks, else tr. */
+export function browserLocale(): Locale {
+  const langs = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
+  for (const l of langs) {
+    const base = (l ?? "").slice(0, 2).toLowerCase() as Locale;
+    if (base in DICTS) return base;
+  }
+  return "tr";
+}
+/** BCP 47 tag for `Intl`. */
+export const intlLocale = () => INTL[current];
+
+/** The text for `key` in the active locale, with `{name}` placeholders filled from `vars`. */
+export function t(key: Key, vars?: Record<string, string | number>): string {
+  const s: string = DICTS[current][key] ?? tr[key];
+  return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
 }
 
-// Plan 5 adds en, ro, de and fr; until then every locale falls back to Turkish.
-export function t(key: Key): string {
-  return tr[key];
+/** Message for an API error code, or the generic one. */
+export function errorText(code: string): string {
+  const k = `err.${code}`;
+  return k in tr ? t(k as Key) : t("err.internal");
 }
