@@ -12,3 +12,7 @@ export const moneyAdminEmail = (project) => `money-admin-${project}@else.test`;
 /** Users the money spec invites through the API. */
 export const partnerEmail = (project) => `partner-${project}@else.test`;
 export const clientEmail = (project) => `client-${project}@else.test`;
+/** A third admin per project for the request flows, plus the users that spec invites. */
+export const reqAdminEmail = (project) => `req-admin-${project}@else.test`;
+export const reqPartnerEmail = (project) => `partner-req-${project}@else.test`;
+export const reqClientEmail = (project) => `client-req-${project}@else.test`;

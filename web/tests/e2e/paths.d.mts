@@ -5,3 +5,6 @@ export declare function adminEmail(project: string): string;
 export declare function moneyAdminEmail(project: string): string;
 export declare function partnerEmail(project: string): string;
 export declare function clientEmail(project: string): string;
+export declare function reqAdminEmail(project: string): string;
+export declare function reqPartnerEmail(project: string): string;
+export declare function reqClientEmail(project: string): string;

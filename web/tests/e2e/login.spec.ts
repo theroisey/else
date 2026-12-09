@@ -43,8 +43,10 @@ test("admin signs in with an email code, sees the shell and switches theme", asy
   await page.getByLabel("E-posta").fill(adminEmail(info.project.name));
   await page.getByRole("button", { name: "Kod gönder" }).click();
   await expect(page.getByRole("heading", { name: "Kodu girin" })).toBeVisible();
-  await expect.poll(() => fs.existsSync(CODE_FILE)).toBe(true);
-  const code = fs.readFileSync(CODE_FILE, "utf8").trim();
+  // The dev mailer may create the file before it writes the code: wait for six digits.
+  const read = () => (fs.existsSync(CODE_FILE) ? fs.readFileSync(CODE_FILE, "utf8").trim() : "");
+  await expect.poll(read).toMatch(/^\d{6}$/);
+  const code = read();
   expect(code).toMatch(/^\d{6}$/);
 
   // A wrong code shows only the generic message.
