@@ -20,6 +20,15 @@ pub fn spawn(state: AppState) {
                 Ok(n) => tracing::info!(charges = n, "generated charges"),
                 Err(e) => tracing::error!(error = %e, "charge generation failed"),
             }
+            match state
+                .db
+                .write(move |tx| crate::routes::recurring::generate(tx, today))
+                .await
+            {
+                Ok(0) => {}
+                Ok(n) => tracing::info!(tasks = n, "generated recurring tasks"),
+                Err(e) => tracing::error!(error = %e, "recurring task generation failed"),
+            }
             let dir = state.config.data_dir.clone();
             let cutoff = chrono::Utc::now() - chrono::Duration::hours(24);
             match state
