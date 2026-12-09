@@ -231,6 +231,11 @@ async fn me_returns_profile_and_updates_preferences() {
     assert_eq!(me["client_name"], "Acme");
     assert_eq!(me["csrf"], csrf);
     assert_eq!(me["view_as"], Value::Null);
+    assert_eq!(
+        me["today"],
+        today(&t.state).to_string(),
+        "today in APP_TIMEZONE"
+    );
 
     let (s, me, _) = req("PATCH", "/api/me")
         .auth(&cookie, &csrf)

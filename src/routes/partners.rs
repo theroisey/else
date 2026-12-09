@@ -14,6 +14,7 @@ use crate::audit;
 use crate::auth::{Actor, Writer};
 use crate::db::DbError;
 use crate::domain::clock::today;
+use crate::domain::money::valid_amount;
 use crate::domain::partner::{balances, ledger};
 use crate::domain::visibility::{Scope, require_admin, scope};
 use crate::error::{ApiError, ApiJson};
@@ -68,7 +69,7 @@ async fn list(State(state): State<AppState>, actor: Actor) -> Result<Json<Value>
                 out.push(json!({
                     "id": id, "name": name, "email": email, "status": status,
                     "clients": client_names(c, &id)?,
-                    "balances": balances(&lines),
+                    "balances": balances(&lines)?,
                 }));
             }
             Ok::<_, DbError>(out)
@@ -77,7 +78,7 @@ async fn list(State(state): State<AppState>, actor: Actor) -> Result<Json<Value>
     Ok(Json(Value::Array(rows)))
 }
 
-fn load_detail(c: &Connection, id: &str) -> Result<Value, ApiError> {
+fn load_detail(c: &Connection, id: &str, today: NaiveDate) -> Result<Value, ApiError> {
     let row: Option<(String, String)> = c
         .query_row(
             "SELECT name, email FROM users WHERE id = ?1 AND role = 'partner'",
@@ -89,17 +90,21 @@ fn load_detail(c: &Connection, id: &str) -> Result<Value, ApiError> {
     let (name, email) = row.ok_or(ApiError::NotFound)?;
     let mut st = c
         .prepare(
-            "SELECT cl.name, s.name, s.frequency, t.amount, t.currency, t.partner_share, s.status
+            "SELECT cl.name, s.name, s.frequency, t.amount, t.currency, t.partner_share, s.status,
+                    COALESCE((SELECT c.partner_id FROM service_terms c WHERE c.service_id = s.id
+                              AND c.effective_from <= ?2 ORDER BY c.effective_from DESC LIMIT 1),
+                             (SELECT c.partner_id FROM service_terms c WHERE c.service_id = s.id
+                              ORDER BY c.effective_from LIMIT 1), '') <> ?1 AS former
              FROM services s JOIN clients cl ON cl.id = s.client_id
              JOIN service_terms t ON t.service_id = s.id
              WHERE t.partner_id = ?1
                AND t.effective_from = (SELECT MAX(t2.effective_from) FROM service_terms t2
                                        WHERE t2.service_id = s.id AND t2.partner_id = ?1)
-             ORDER BY cl.name COLLATE NOCASE, s.name COLLATE NOCASE",
+             ORDER BY former, cl.name COLLATE NOCASE, s.name COLLATE NOCASE",
         )
         .map_err(DbError::from)?;
     let services = st
-        .query_map([id], |r| {
+        .query_map(params![id, today.to_string()], |r| {
             Ok(json!({
                 "client_name": r.get::<_, String>(0)?,
                 "name": r.get::<_, String>(1)?,
@@ -108,6 +113,7 @@ fn load_detail(c: &Connection, id: &str) -> Result<Value, ApiError> {
                 "currency": r.get::<_, String>(4)?,
                 "partner_share": r.get::<_, i64>(5)?,
                 "status": r.get::<_, String>(6)?,
+                "former": r.get::<_, bool>(7)?,
             }))
         })
         .map_err(DbError::from)?
@@ -116,7 +122,7 @@ fn load_detail(c: &Connection, id: &str) -> Result<Value, ApiError> {
     let lines = ledger(c, id)?;
     Ok(json!({
         "id": id, "name": name, "email": email,
-        "balances": balances(&lines), "services": services, "lines": lines,
+        "balances": balances(&lines)?, "services": services, "lines": lines,
     }))
 }
 
@@ -130,7 +136,8 @@ async fn detail(
         Scope::Partner(me) if me == id => {}
         _ => return Err(ApiError::NotFound),
     }
-    let v = state.db.read(move |c| load_detail(c, &id)).await?;
+    let today = today(&state.config);
+    let v = state.db.read(move |c| load_detail(c, &id, today)).await?;
     Ok(Json(v))
 }
 
@@ -161,10 +168,11 @@ async fn create_move(
     require_admin(w.actor())?;
     let actor = w.actor().clone();
     require_selectable(&body.currency)?;
-    if body.amount <= 0 {
+    if !valid_amount(body.amount) {
         return Err(ApiError::Invalid("amount_invalid"));
     }
-    if body.moved_on > today(&state.config) {
+    let today = today(&state.config);
+    if body.moved_on > today {
         return Err(ApiError::Invalid("date_in_future"));
     }
     let note = body
@@ -198,7 +206,7 @@ async fn create_move(
                 )
                 .map_err(DbError::from)?;
                 audit::record(tx, &actor, "partner_move.created", "partner_move", &id)?;
-                load_detail(tx, &body.partner_id)
+                load_detail(tx, &body.partner_id, today)
             })
         })
         .await?;

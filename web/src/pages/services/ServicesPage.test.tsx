@@ -53,6 +53,17 @@ describe("NewServiceDialog", () => {
     expect(post.body).toMatchObject({ client_id: "A", frequency: "monthly", start_date: "2026-12-01", amount: 1250000, currency: "EUR" });
   });
 
+  it("treats a zero share without a partner as no share", async () => {
+    const calls = mockApi({ ...routes, "POST /api/services": service });
+    renderAt("/", "/", <NewServiceDialog open onClose={() => {}} clientId="A" />);
+    fireEvent.change(await screen.findByLabelText("Hizmet adı"), { target: { value: "Reklam" } });
+    fireEvent.change(screen.getByLabelText("Tutar"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Ortağın payı"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hizmeti oluştur" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ partner_id: null, partner_share: 0 });
+  });
+
   it("rejects a partner share above the amount without a request", async () => {
     const calls = mockApi({
       ...routes,
@@ -78,5 +89,17 @@ describe("ServiceDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fiyatı kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ effective_from: "2027-02-01", amount: 1500000 });
+  });
+
+  it("sends one status change for a double click", async () => {
+    const detail = { ...service, terms: [service.current] };
+    const calls = mockApi({ "GET /api/services/s1": detail, "POST /api/services/s1/status": { ...detail, status: "ended" } });
+    renderAt("/", "/", <ServiceDialog id="s1" onClose={() => {}} />);
+    const end = await screen.findByRole("button", { name: "Sonlandır" });
+    fireEvent.click(end);
+    fireEvent.click(end);
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 });

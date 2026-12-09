@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { faArrowLeft, faCircleExclamation } from "@fortawesome/free-solid-svg-icons";
-import { ApiError, type Me, type Role } from "../api/client";
+import { ApiError, serverToday, type Me, type Role } from "../api/client";
 import { errorText, t } from "../i18n";
 import { Icon } from "../ui/Icon";
 import { useToast } from "../ui/Toast";
@@ -18,6 +18,8 @@ const toD = (iso: string) => {
 
 /** Browser-local today as YYYY-MM-DD. The server checks dates against APP_TIMEZONE. */
 export const todayIso = () => {
+  const server = serverToday();
+  if (server) return server;
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };

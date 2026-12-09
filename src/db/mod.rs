@@ -21,6 +21,12 @@ pub enum DbError {
     Task(String),
 }
 
+impl From<crate::domain::money::MoneyError> for DbError {
+    fn from(e: crate::domain::money::MoneyError) -> Self {
+        DbError::Task(format!("money: {e:?}"))
+    }
+}
+
 impl fmt::Display for DbError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

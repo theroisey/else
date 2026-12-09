@@ -35,6 +35,19 @@ describe("PartnerView", () => {
   });
 });
 
+describe("PartnerView services", () => {
+  it("marks a handed-over service as former", () => {
+    const p = {
+      ...detail(0),
+      services: [
+        { client_name: "Alfa", name: "Reklam", frequency: "monthly" as const, amount: 10000, currency: "EUR", partner_share: 3000, status: "active" as const, former: true },
+      ],
+    };
+    renderAt("/", "/", <PartnerView p={p} own={false} />);
+    expect(screen.getByText("Devredildi")).toBeInTheDocument();
+  });
+});
+
 describe("MoveDialog", () => {
   it("posts both directions", async () => {
     const calls = mockApi({

@@ -15,6 +15,7 @@ use crate::auth::{Actor, Writer};
 use crate::db::DbError;
 use crate::domain::charges::{generate_service, period};
 use crate::domain::clock::today;
+use crate::domain::money::valid_amount;
 use crate::domain::visibility::{Scope, require_admin, scope, services_where};
 use crate::error::{ApiError, ApiJson};
 use crate::idempotency;
@@ -200,8 +201,9 @@ fn check_partner(
     partner_id: Option<String>,
     share: i64,
     amount: i64,
+    keep: Option<&str>,
 ) -> Result<Option<String>, ApiError> {
-    if amount <= 0 {
+    if !valid_amount(amount) {
         return Err(ApiError::Invalid("amount_invalid"));
     }
     if share < 0 {
@@ -211,6 +213,8 @@ fn check_partner(
     match &partner_id {
         None if share > 0 => return Err(ApiError::Invalid("partner_required_for_share")),
         None => {}
+        // A partner already on the service stays allowed even if disabled since.
+        Some(p) if keep == Some(p.as_str()) => {}
         Some(p) => {
             let ok: i64 = tx
                 .query_row(
@@ -282,7 +286,7 @@ async fn create(
         return Err(ApiError::Invalid("name_required"));
     }
     require_selectable(&body.currency)?;
-    if body.amount <= 0 {
+    if !valid_amount(body.amount) {
         return Err(ApiError::Invalid("amount_invalid"));
     }
     if body.frequency == Frequency::Monthly && body.start_date.day() != 1 {
@@ -307,7 +311,7 @@ async fn create(
                     Some(false) => {}
                 }
                 let share = body.partner_share.unwrap_or(0);
-                let partner = check_partner(tx, body.partner_id, share, body.amount)?;
+                let partner = check_partner(tx, body.partner_id, share, body.amount, None)?;
                 let id = Uuid::new_v4().to_string();
                 let freq = match body.frequency {
                     Frequency::Once => "once",
@@ -393,12 +397,12 @@ async fn add_term(
                 if exists > 0 {
                     return Err(ApiError::Invalid("effective_from_exists"));
                 }
-                let partner_id = body.partner_id.or(cur_partner);
+                let partner_id = body.partner_id.or(cur_partner.clone());
                 let share = match (&partner_id, body.partner_share) {
                     (Some(p), None) if !p.is_empty() => cur_share,
                     (_, s) => s.unwrap_or(0),
                 };
-                let partner = check_partner(tx, partner_id, share, body.amount)?;
+                let partner = check_partner(tx, partner_id, share, body.amount, cur_partner.as_deref())?;
                 insert_term(tx, &id, &from, body.amount, &currency, partner.as_deref(), share)?;
                 audit::record(tx, &actor, "service.price_changed", "service", &id)?;
                 load_one(tx, &Scope::All, today, &id)

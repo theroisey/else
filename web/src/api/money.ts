@@ -109,6 +109,8 @@ export type PartnerDetail = {
     currency: string;
     partner_share: number;
     status: ServiceStatus;
+    /** The service has moved to another partner; this is the partner's last share. */
+    former: boolean;
   }[];
   lines: LedgerLine[];
 };

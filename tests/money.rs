@@ -1,6 +1,6 @@
 use chrono::NaiveDate;
 use roisey_else::domain::money::{
-    ChargeStatus, charge_status, partner_earning, roisey_portion, totals,
+    ChargeStatus, MoneyError, charge_status, partner_earning, roisey_portion, totals,
 };
 
 #[test]
@@ -72,9 +72,18 @@ fn totals_never_mix_currencies() {
         ("TRY".into(), 5),
         ("EUR".into(), 50),
         ("USD".into(), 0),
-    ]);
+    ])
+    .unwrap();
     assert_eq!(
         serde_json::to_value(&t).unwrap(),
         serde_json::json!([{"currency": "EUR", "amount": 150}, {"currency": "TRY", "amount": 5}])
+    );
+}
+
+#[test]
+fn totals_report_overflow_instead_of_wrapping() {
+    assert_eq!(
+        totals([("EUR".into(), i64::MAX), ("EUR".into(), 1)]),
+        Err(MoneyError::Overflow)
     );
 }

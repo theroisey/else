@@ -254,3 +254,39 @@ async fn same_instant_payment_and_refund_never_break_the_ledger() {
     assert_eq!(bal(&d, "EUR")["earning"], 1800);
     let _ = ch;
 }
+
+#[tokio::test]
+async fn handed_over_service_is_marked_former() {
+    use chrono::{Datelike, Months};
+    let c = ctx().await;
+    let other = insert_user(&c.t.state, "q@x.test", Role::Partner, None, "active").await;
+    let this = today(&c.t.state).with_day(1).unwrap();
+    let last = (this - Months::new(1)).to_string();
+    let this = this.to_string();
+    insert_service(
+        &c.t.state,
+        "A",
+        "monthly",
+        &last,
+        &[
+            (&last, 10000, "EUR", Some(&c.partner), 3000),
+            (&this, 10000, "EUR", Some(&other), 4000),
+        ],
+    )
+    .await;
+    let mine = c.detail().await;
+    assert_eq!(mine["services"][0]["former"], true);
+    assert_eq!(mine["services"][0]["partner_share"], 3000);
+    let theirs = c.get(&format!("/api/partners/{other}")).await;
+    assert_eq!(theirs["services"][0]["former"], false);
+}
+
+#[tokio::test]
+async fn move_amount_above_safe_integer_is_422() {
+    let c = ctx().await;
+    assert_eq!(
+        c.moved("roisey_to_partner", 9_007_199_254_740_992, "EUR")
+            .await,
+        (422, json!({"error": "amount_invalid"}))
+    );
+}

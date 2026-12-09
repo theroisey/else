@@ -42,7 +42,11 @@ fn month_start(d: NaiveDate) -> NaiveDate {
 /// Generates every due charge of every active service. Returns how many were inserted.
 pub fn generate(tx: &Transaction, today: NaiveDate) -> Result<usize, DbError> {
     let ids: Vec<String> = {
-        let mut st = tx.prepare("SELECT id FROM services WHERE status = 'active' ORDER BY id")?;
+        // Archived clients accrue nothing; restoring a client never bills the archived months.
+        let mut st = tx.prepare(
+            "SELECT s.id FROM services s JOIN clients c ON c.id = s.client_id
+             WHERE s.status = 'active' AND c.archived_at IS NULL ORDER BY s.id",
+        )?;
         st.query_map([], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?
     };

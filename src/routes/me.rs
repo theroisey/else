@@ -57,7 +57,10 @@ fn profile(c: &rusqlite::Connection, actor: &Actor) -> Result<Value, DbError> {
 }
 
 async fn me(State(state): State<AppState>, actor: Actor) -> Result<Json<Value>, ApiError> {
-    Ok(Json(state.db.read(move |c| profile(c, &actor)).await?))
+    let mut v = state.db.read(move |c| profile(c, &actor)).await?;
+    // The UI's "today" (date defaults and limits) follows APP_TIMEZONE, like the server's checks.
+    v["today"] = json!(crate::domain::clock::today(&state.config).to_string());
+    Ok(Json(v))
 }
 
 #[derive(Deserialize, Clone, Copy)]

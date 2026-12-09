@@ -14,7 +14,7 @@ use crate::audit;
 use crate::auth::{Actor, Writer};
 use crate::db::DbError;
 use crate::domain::clock::today;
-use crate::domain::money::{ChargeStatus, charge_status, totals};
+use crate::domain::money::{ChargeStatus, charge_status, totals, valid_amount};
 use crate::domain::visibility::{Scope, charges_where, require_admin, scope};
 use crate::error::{ApiError, ApiJson};
 use crate::idempotency;
@@ -187,7 +187,7 @@ async fn list(
             v["currency"].as_str().unwrap_or_default().to_owned(),
             v["remaining"].as_i64().unwrap_or(0),
         )
-    }));
+    }))?;
     Ok(Json(json!({ "rows": rows, "remaining": remaining })))
 }
 
@@ -214,7 +214,7 @@ fn not_future(d: NaiveDate, today: NaiveDate) -> Result<(), ApiError> {
 }
 
 fn positive(amount: i64) -> Result<(), ApiError> {
-    if amount > 0 {
+    if valid_amount(amount) {
         Ok(())
     } else {
         Err(ApiError::Invalid("amount_invalid"))
@@ -423,17 +423,21 @@ async fn refund(
         .db
         .write(move |tx| {
             idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
-                let (charge_id, unrefunded): (String, i64) = tx
+                let (charge_id, unrefunded, paid_on): (String, i64, String) = tx
                     .query_row(
                         "SELECT p.charge_id, p.amount - COALESCE((SELECT SUM(r.amount) FROM refunds r
-                                                                  WHERE r.payment_id = p.id), 0)
+                                                                  WHERE r.payment_id = p.id), 0),
+                                p.paid_on
                          FROM payments p WHERE p.id = ?1",
                         [&payment_id],
-                        |r| Ok((r.get(0)?, r.get(1)?)),
+                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
                     )
                     .optional()
                     .map_err(DbError::from)?
                     .ok_or(ApiError::NotFound)?;
+                if body.refunded_on.to_string() < paid_on {
+                    return Err(ApiError::Invalid("refund_before_payment"));
+                }
                 if body.amount > unrefunded {
                     return Err(ApiError::Conflict("exceeds_payment"));
                 }
