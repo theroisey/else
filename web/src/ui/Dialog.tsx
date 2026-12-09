@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { Icon } from "./Icon";
 import { t } from "../i18n";
@@ -18,6 +18,7 @@ const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").ma
 export function Dialog({ open, title, sub, onClose, children, footer }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
+  const titleId = useId();
 
   useEffect(() => {
     const d = ref.current;
@@ -43,7 +44,7 @@ export function Dialog({ open, title, sub, onClose, children, footer }: Props) {
     <dialog
       ref={ref}
       className={closing ? "closing" : undefined}
-      aria-labelledby="dlgt"
+      aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -55,7 +56,7 @@ export function Dialog({ open, title, sub, onClose, children, footer }: Props) {
       <form method="dialog" onSubmit={(e) => e.preventDefault()}>
         <div className="dh">
           <div>
-            <h2 id="dlgt">{title}</h2>
+            <h2 id={titleId}>{title}</h2>
             {sub && <p>{sub}</p>}
           </div>
           <button type="button" className="ibtn" aria-label={t("dialog.close")} onClick={onClose}>

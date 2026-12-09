@@ -27,7 +27,7 @@ export function PayDialog({
   const fail = useErrorToast();
   const w = useWrite<object, Charge>("POST");
   const picking = !charge;
-  const { data: openList } = useCharges(picking && open ? { status: "open", client_id: clientId } : { status: "__none__" });
+  const { data: openList } = useCharges({ status: "open", client_id: clientId }, picking && open);
   const choices = useMemo(
     () => (picking ? [...(openList?.rows ?? [])].sort((a, b) => (a.due_date < b.due_date ? -1 : 1)) : []),
     [picking, openList],

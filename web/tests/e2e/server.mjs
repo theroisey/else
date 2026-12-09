@@ -3,7 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CODE_FILE, E2E_DIR, PROJECTS, adminEmail } from "./paths.mjs";
+import { CODE_FILE, E2E_DIR, PROJECTS, adminEmail, moneyAdminEmail } from "./paths.mjs";
 
 const port = process.argv[2] ?? "18090";
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -25,6 +25,7 @@ const env = {
 };
 for (const p of PROJECTS) {
   execFileSync(bin, ["create-admin", "--email", adminEmail(p), "--name", "Ayşe Demir", "--force"], { env, stdio: "inherit" });
+  execFileSync(bin, ["create-admin", "--email", moneyAdminEmail(p), "--name", "Deniz Yılmaz", "--force"], { env, stdio: "inherit" });
 }
 const child = spawn(bin, ["serve"], { env, stdio: "inherit" });
 const stop = () => child.kill("SIGINT");

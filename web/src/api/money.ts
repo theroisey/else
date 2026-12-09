@@ -150,8 +150,8 @@ export const useService = (id: string | null) =>
     queryFn: () => api<Service>("GET", `/api/services/${id}`),
     enabled: !!id,
   });
-export const useCharges = (f: ChargeFilter) =>
-  useQuery({ queryKey: ["charges", f], queryFn: () => api<ChargeList>("GET", `/api/charges${qs(f)}`) });
+export const useCharges = (f: ChargeFilter, enabled = true) =>
+  useQuery({ queryKey: ["charges", f], queryFn: () => api<ChargeList>("GET", `/api/charges${qs(f)}`), enabled });
 export const useCharge = (id: string | null) =>
   useQuery({ queryKey: ["charge", id], queryFn: () => api<Charge>("GET", `/api/charges/${id}`), enabled: !!id });
 export const usePaymentHistory = () =>
@@ -185,7 +185,8 @@ export function useWrite<TBody extends object, TResult>(method: string) {
       try {
         const out = await api<TResult>(method, path, { ...body, request_id: rid.current });
         rid.current = crypto.randomUUID();
-        await qc.invalidateQueries({ predicate: (q) => MONEY_KEYS.has(String(q.queryKey[0])) });
+        // Refresh in the background: the write is done, so a slow or failing refetch must not hold the form.
+        void qc.invalidateQueries({ predicate: (q) => MONEY_KEYS.has(String(q.queryKey[0])) });
         return out;
       } finally {
         setPending(false);
