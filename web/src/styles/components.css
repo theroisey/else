@@ -36,3 +36,10 @@ i>.svg-inline--fa{height:1em;vertical-align:-.125em}
 .menu-rows .chev{color:var(--icon);font-size:11px}
 /* Money pages (Plan 2). */
 .kpi .v .cempty{font-size:15px;font-weight:600}
+.svc .svc-since{margin-top:4px}
+.svc .ft .ink{color:var(--ink)}
+.subj .subj-t{min-width:0}
+.card.flat{box-shadow:none}
+.muted.strong{font-weight:600}
+.av.cav{border-radius:8px}
+.below{margin:16px 0 0}
