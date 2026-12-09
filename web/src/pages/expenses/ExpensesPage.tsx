@@ -10,7 +10,7 @@ import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { Kpi } from "../../ui/Kpi";
 import { useToast } from "../../ui/Toast";
-import { Card, fd, Head, MONTHS, short, todayIso, useErrorToast } from "../common";
+import { Card, fd, Head, monthName, short, todayIso, useErrorToast } from "../common";
 import { NewExpenseDialog } from "./NewExpenseDialog";
 
 /** Demo `P.expenses`. Admin only. */
@@ -42,7 +42,7 @@ export function ExpensesPage(_: { me: Me }) {
         </Button>
       </Head>
       <div className="kpis">
-        <Kpi label={`${MONTHS[Number(month.slice(5, 7)) - 1]} giderleri`} sub={`${monthCount} kayıt`}>
+        <Kpi label={`${monthName(Number(month.slice(5, 7)) - 1)} giderleri`} sub={`${monthCount} kayıt`}>
           <CurrencyLines totals={data?.month_total ?? []} />
         </Kpi>
         <Kpi label="Ödenmemiş" sub={`${unpaid} gider`} tone="da">

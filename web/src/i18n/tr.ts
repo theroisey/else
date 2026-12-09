@@ -107,6 +107,11 @@ export const tr = {
   "service.active": "Aktif",
   "service.paused": "Duraklatıldı",
   "service.ended": "Sona erdi",
+  "cal.months": "Ocak,Şubat,Mart,Nisan,Mayıs,Haziran,Temmuz,Ağustos,Eylül,Ekim,Kasım,Aralık",
+  "cal.monthsShort": "Oca,Şub,Mar,Nis,May,Haz,Tem,Ağu,Eyl,Eki,Kas,Ara",
+  "cal.days": "Pazar,Pazartesi,Salı,Çarşamba,Perşembe,Cuma,Cumartesi",
+  "cal.dayLong": "{day}, {d} {month} {y}",
+  "today.morning": "Günaydın, {name}",
 } as const;
 
 export type Key = keyof typeof tr;

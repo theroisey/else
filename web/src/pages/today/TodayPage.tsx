@@ -26,19 +26,13 @@ import { Kpi } from "../../ui/Kpi";
 import { ChargeDialog } from "../charges/ChargeDialog";
 import { ChargesTable } from "../charges/ChargesTable";
 import { PayDialog } from "../charges/PayDialog";
-import { Card, Cav, chargeTitle, daysBetween, fd, Head, MONTHS, roleOf, short, todayIso } from "../common";
+import { Card, Cav, chargeTitle, dayName, daysBetween, fd, Head, monthName, roleOf, short, todayIso } from "../common";
 import { balanceText } from "../partners/PartnerView";
 import { NewRequestDialog } from "../requests/NewRequestDialog";
 import { ReqBadge } from "../requests/labels";
 import { ReminderRows } from "../tasks/ReminderRows";
 import { TaskRows } from "../tasks/TaskRows";
 
-const DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
-/** Demo `dayName`: "Çarşamba, 9 Aralık 2026". */
-export function dayName(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return `${DAYS[new Date(y, m - 1, d).getDay()]}, ${d} ${MONTHS[m - 1]} ${y}`;
-}
 
 const WAITING = new Set(["new", "review", "info", "approval"]);
 const remaining = (list: Charge[]): Total[] => sumByCurrency(list, (c) => [c.currency, c.remaining]);
@@ -182,7 +176,7 @@ function AdminToday({ me }: { me: Me }) {
         >
           <CurrencyLines totals={over?.remaining ?? []} />
         </Kpi>
-        <Kpi icon={faCheck} label={`${MONTHS[Number(today.slice(5, 7)) - 1]} tahsilatı`} sub={payCount(pays)} tone="ok">
+        <Kpi icon={faCheck} label={`${monthName(Number(today.slice(5, 7)) - 1)} tahsilatı`} sub={payCount(pays)} tone="ok">
           <CurrencyLines totals={net(pays)} />
         </Kpi>
         <Kpi

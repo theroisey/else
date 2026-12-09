@@ -8,7 +8,10 @@ import { useToast } from "../ui/Toast";
 import { Badge } from "../ui/Badge";
 import type { ChargeStatus, ServiceStatus } from "../api/money";
 
-export const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+/** Month name, 0-based, in the active locale. */
+export const monthName = (i: number) => t("cal.months").split(",")[i];
+/** Short month name, 0-based, in the active locale. */
+export const monthShort = (i: number) => t("cal.monthsShort").split(",")[i];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toD = (iso: string) => {
@@ -35,11 +38,11 @@ export const daysBetween = (a: string, b: string) => Math.round((toD(b).getTime(
 export const fd = (iso: string | null | undefined) => {
   if (!iso) return "—";
   const d = toD(iso);
-  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+  return `${d.getDate()} ${monthShort(d.getMonth())} ${d.getFullYear()}`;
 };
 export const monthLabel = (period: string) => {
   const [y, m] = period.split("-").map(Number);
-  return `${MONTHS[m - 1]} ${y}`;
+  return `${monthName(m - 1)} ${y}`;
 };
 
 export const initials = (n: string) =>
@@ -155,3 +158,10 @@ export const when = (at: string, timeZone?: string) => {
   );
   return `${fd(`${parts.year}-${parts.month}-${parts.day}`)} ${parts.hour}:${parts.minute}`;
 };
+
+/** Demo `dayName`: "Çarşamba, 9 Aralık 2026". */
+export function dayName(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const day = t("cal.days").split(",")[new Date(y, m - 1, d).getDay()];
+  return t("cal.dayLong", { day, d, month: monthName(m - 1), y });
+}
