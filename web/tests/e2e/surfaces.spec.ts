@@ -70,7 +70,14 @@ test("today, search, users, view-as and audit", async ({ page, browser }, info) 
   const partnerName = `Tuna Ortak ${project}`;
   const clientUser = `Mina Müşteri ${project}`;
   await signIn(page, surfAdminEmail(project));
-  await apiWrite(page, "/api/clients", { name: clientName });
+  const client = (await apiWrite(page, "/api/clients", { name: clientName })) as { id: string };
+  await apiWrite(page, "/api/charges", {
+    client_id: client.id,
+    description: "Dil denemesi",
+    amount: 123450,
+    currency: "EUR",
+    due_date: "2099-01-01",
+  });
 
   // 1. The admin invites a partner and a client user through the Users page.
   await page.goto("/users");
@@ -126,4 +133,24 @@ test("today, search, users, view-as and audit", async ({ page, browser }, info) 
     await contrastBothThemes(other, what);
     await ctx.close();
   }
+
+  // 6. The admin switches the language to English in Settings, then back to Turkish.
+  const chooseLanguage = async (label: string, option: string) => {
+    const button = page.getByRole("button", { name: label, exact: true });
+    await expect(async () => {
+      if ((await page.getByRole("listbox").count()) === 0) await button.click();
+      await page.getByRole("option", { name: option }).click({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+  };
+  await page.goto("/settings");
+  await chooseLanguage("Dil", "English");
+  await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Today", exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Good morning, Ebru/);
+  await page.goto(`/clients/${client.id}`);
+  await expect(page.locator(".kpi").filter({ hasText: "Open balance" })).toContainText("€1,234.50");
+  await page.goto("/settings");
+  await chooseLanguage("Language", "Türkçe");
+  await expect(page.getByRole("heading", { name: "Profil" })).toBeVisible();
 });
