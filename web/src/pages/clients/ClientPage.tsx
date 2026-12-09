@@ -19,13 +19,14 @@ import { NewClientDialog } from "./ClientsPage";
 import { ClientChargesTab, ClientPayButton } from "../charges/ClientChargesTab";
 import { useRequests } from "../../api/requests";
 import { FilesTable } from "../files/FilesTable";
+import { ClientTasksTab } from "../tasks/ClientTasksTab";
 import { RequestTable } from "../requests/RequestsPage";
 import { NewRequestDialog } from "../requests/NewRequestDialog";
 import { ReqBadge } from "../requests/labels";
 
 type Tab = "ozet" | "hizmet" | "borc" | "talep" | "gorev" | "dosya" | "kisi" | "gecmis";
 
-/** Demo `P.client`. Tasks, users and history tabs arrive in later plans. */
+/** Demo `P.client`. Users and history tabs arrive in later plans. */
 export function ClientPage({ me }: { me: Me }) {
   const { id = "" } = useParams();
   const role = roleOf(me);
@@ -47,7 +48,7 @@ export function ClientPage({ me }: { me: Me }) {
     ["hizmet", "Hizmetler"],
     ["borc", "Borç ve ödemeler"],
     ["talep", "Talepler"],
-    ["gorev", "Görevler"],
+    ...(role !== "client" ? ([["gorev", "Görevler"]] as [Tab, string][]) : []),
     ["dosya", "Dosyalar"],
     ...(role === "admin"
       ? ([
@@ -164,12 +165,15 @@ export function ClientPage({ me }: { me: Me }) {
             </p>
           </>
         )}
+        {tab === "gorev" && role !== "client" && <ClientTasksTab me={me} clientId={c.id} />}
         {tab === "dosya" && (
           <Card>
             <FilesTable clientId={c.id} />
           </Card>
         )}
-        {!["ozet", "hizmet", "borc", "talep", "dosya"].includes(tab) && <Placeholder title={tabs.find((x) => x[0] === tab)?.[1] ?? ""} />}
+        {!["ozet", "hizmet", "borc", "talep", "gorev", "dosya"].includes(tab) && (
+          <Placeholder title={tabs.find((x) => x[0] === tab)?.[1] ?? ""} />
+        )}
       </div>
       <NewRequestDialog open={opening} me={me} clientId={c.id} onClose={() => setOpening(false)} />
       {role === "admin" && (

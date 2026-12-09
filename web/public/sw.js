@@ -1,5 +1,5 @@
 /* Else service worker: shows web push notifications. Payloads carry only a request
-   number, an event kind and a link; never titles or text. */
+   number (absent for reminders), an event kind and a link; never titles or text. */
 const LABELS = {
   created: "Yeni talep",
   message: "Yeni mesaj",
@@ -8,6 +8,7 @@ const LABELS = {
   revision: "Revizyon istendi",
   assigned: "Size atandı",
   handover: "Devredildi",
+  reminder: "Hatırlatıcı",
 };
 
 /** A path on this origin, else the requests list: links never leave the app. */
@@ -28,7 +29,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = {};
   }
-  const body = data.n ? `#${data.n} · ${LABELS[data.k] || "Talep"}` : "Yeni bildirim";
+  const body = data.n ? `#${data.n} · ${LABELS[data.k] || "Talep"}` : LABELS[data.k] || "Yeni bildirim";
   event.waitUntil(
     self.registration.showNotification("Else", {
       body,

@@ -185,6 +185,9 @@ const MONEY_KEYS = new Set([
   "notifications",
   "files",
   "settings",
+  "tasks",
+  "reminders",
+  "recurring",
 ]);
 
 /**
