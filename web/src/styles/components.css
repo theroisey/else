@@ -43,3 +43,9 @@ i>.svg-inline--fa{height:1em;vertical-align:-.125em}
 .muted.strong{font-weight:600}
 .av.cav{border-radius:8px}
 .below{margin:16px 0 0}
+.rows .ico.ico-ok{color:var(--ok);background:var(--ok-bg)}
+.rows .ico.ico-wa{color:var(--wa);background:var(--wa-bg)}
+.filters .ftotal{margin-left:auto;text-align:right}
+.filters .ftotal .small{font-weight:600}
+.filters .ftotal .sum{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.ink{color:var(--ink)}

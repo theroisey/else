@@ -6,6 +6,7 @@ import { Placeholder } from "./pages/Placeholder";
 import { ClientPage } from "./pages/clients/ClientPage";
 import { ClientsPage } from "./pages/clients/ClientsPage";
 import { ServicesPage } from "./pages/services/ServicesPage";
+import { ChargesPage } from "./pages/charges/ChargesPage";
 import { Settings } from "./pages/Settings";
 import { items } from "./shell/nav";
 import { Shell } from "./shell/Shell";
@@ -27,6 +28,8 @@ function content(page: string, id: string | undefined, me: Me, label: string) {
       return <ClientsPage me={me} />;
     case "services":
       return <ServicesPage me={me} />;
+    case "charges":
+      return <ChargesPage me={me} />;
     default:
       return <Placeholder title={label} />;
   }
