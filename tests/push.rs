@@ -287,3 +287,31 @@ async fn push_worker_query_uses_the_unpushed_index() {
         .unwrap();
     assert!(plan.contains("notifications_unpushed"), "{plan}");
 }
+
+#[tokio::test]
+async fn reminder_push_has_no_text() {
+    let t = test_app();
+    let admin = login_as(&t.state, Role::Admin, None).await;
+    assert_eq!(
+        subscribe(&t, &admin, "https://fcm.googleapis.com/fcm/send/r")
+            .await
+            .0,
+        200
+    );
+    let (s, _, _) = req("POST", "/api/reminders")
+        .auth(&admin.0, &admin.1)
+        .json(json!({"request_id": rid(), "text": "Gizli hatırlatma", "at": "2020-01-01T09:00"}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200);
+    t.state
+        .db
+        .write(|tx| roisey_else::routes::reminders::fire_due(tx, chrono::Utc::now()))
+        .await
+        .unwrap();
+    assert_eq!(drain(&t.state).await.unwrap(), 1);
+    let sent = t.push.sent.lock().unwrap().clone();
+    let body: Value = serde_json::from_slice(&sent[0].1).unwrap();
+    assert_eq!(body, json!({"k": "reminder", "u": "/tasks?t=rem"}));
+    assert_eq!(drain(&t.state).await.unwrap(), 0);
+}

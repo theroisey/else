@@ -54,7 +54,7 @@ async fn fresh_db_applies_all_migrations() {
         })
         .await
         .unwrap();
-    assert_eq!(versions, vec![1, 2, 3, 4, 5]);
+    assert_eq!(versions, vec![1, 2, 3, 4, 5, 6]);
     assert_eq!(journal, "wal");
     assert_eq!(fk, 1);
     assert_eq!(sync, 2);
@@ -73,7 +73,7 @@ async fn reopen_does_not_reapply() {
         })
         .await
         .unwrap();
-    assert_eq!(n, 5);
+    assert_eq!(n, 6);
 }
 
 #[tokio::test]

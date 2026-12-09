@@ -16,3 +16,6 @@ export const clientEmail = (project) => `client-${project}@else.test`;
 export const reqAdminEmail = (project) => `req-admin-${project}@else.test`;
 export const reqPartnerEmail = (project) => `partner-req-${project}@else.test`;
 export const reqClientEmail = (project) => `client-req-${project}@else.test`;
+/** A fourth admin per project for the work flows, plus the partner that spec invites. */
+export const workAdminEmail = (project) => `work-admin-${project}@else.test`;
+export const workPartnerEmail = (project) => `partner-work-${project}@else.test`;

@@ -102,3 +102,51 @@ pub fn files_where(scope: &Scope) -> &'static str {
         Scope::Client(_) => "f.client_id = :scope",
     }
 }
+
+/// Partner condition shared by the work helpers: `own` is the owner or assignee column,
+/// `client` the item's optional client column.
+macro_rules! work_where {
+    ($own:literal, $client:literal) => {
+        concat!(
+            "(",
+            $own,
+            " = :scope OR (",
+            $client,
+            " IS NOT NULL AND EXISTS (
+                SELECT 1 FROM services vs JOIN service_terms vt ON vt.service_id = vs.id
+                WHERE vs.client_id = ",
+            $client,
+            " AND vt.partner_id = :scope)))"
+        )
+    };
+}
+
+/// Condition on tasks aliased `t` (spec §4: own tasks and those of the partner's clients).
+/// Clients never see work items.
+pub fn tasks_where(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::All => "(:scope = '' OR 1)",
+        Scope::Partner(_) => work_where!("t.assignee_id", "t.client_id"),
+        Scope::Client(_) => "(0 AND :scope = :scope)",
+    }
+}
+
+/// Condition on reminders aliased `m`. Reminders are personal: a partner sees only their own
+/// (demo `P.tasks`), even when one names a client they share.
+pub fn reminders_where(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::All => "(:scope = '' OR 1)",
+        Scope::Partner(_) => "m.owner_id = :scope",
+        Scope::Client(_) => "(0 AND :scope = :scope)",
+    }
+}
+
+/// Condition on recurring tasks aliased `g`: a partner sees only rules assigned to them
+/// (demo `P.tasks`).
+pub fn recurring_where(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::All => "(:scope = '' OR 1)",
+        Scope::Partner(_) => "g.assignee_id = :scope",
+        Scope::Client(_) => "(0 AND :scope = :scope)",
+    }
+}

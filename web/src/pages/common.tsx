@@ -77,7 +77,7 @@ export function Head({ title, sub, children }: { title: string; sub?: ReactNode;
   );
 }
 
-export function Card({ title, link, children }: { title?: string; link?: ReactNode; children: ReactNode }) {
+export function Card({ title, link, children }: { title?: ReactNode; link?: ReactNode; children: ReactNode }) {
   return (
     <section className="card">
       {title && (

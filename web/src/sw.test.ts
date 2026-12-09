@@ -37,6 +37,15 @@ describe("service worker", () => {
     expect(w.shown[0].opts.body).toBe("#1000 · Devredildi");
   });
 
+  it("shows a reminder without a number and keeps its tab link", async () => {
+    const w = loadWorker();
+    let done: Promise<unknown> = Promise.resolve();
+    w.listeners.push({ data: { json: () => ({ k: "reminder", u: "/tasks?t=rem" }) }, waitUntil: (p: Promise<unknown>) => (done = p) });
+    await done;
+    expect(w.shown[0].opts.body).toBe("Hatırlatıcı");
+    expect(w.shown[0].opts.data.u).toBe("/tasks?t=rem");
+  });
+
   it("opens only same-origin URLs on click", async () => {
     const w = loadWorker();
     let done: Promise<unknown> = Promise.resolve();

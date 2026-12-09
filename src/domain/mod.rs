@@ -4,3 +4,4 @@ pub mod money;
 pub mod partner;
 pub mod requests;
 pub mod visibility;
+pub mod work;

@@ -30,6 +30,11 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
         "0005_hardening.sql",
         include_str!("../../migrations/0005_hardening.sql"),
     ),
+    (
+        6,
+        "0006_work.sql",
+        include_str!("../../migrations/0006_work.sql"),
+    ),
 ];
 
 pub fn sha256_hex(bytes: &[u8]) -> String {

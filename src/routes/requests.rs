@@ -61,7 +61,11 @@ fn target_partners(
 }
 
 /// `Some(archived)` when the client is visible to the scope.
-fn visible_client(c: &Connection, sc: &Scope, client_id: &str) -> Result<Option<bool>, DbError> {
+pub(crate) fn visible_client(
+    c: &Connection,
+    sc: &Scope,
+    client_id: &str,
+) -> Result<Option<bool>, DbError> {
     Ok(c.query_row(
         &format!(
             "SELECT c.archived_at IS NOT NULL FROM clients c WHERE c.id = :id AND {}",
@@ -485,6 +489,10 @@ fn set_status(tx: &Transaction, id: &str, status: Status) -> Result<(), DbError>
         "UPDATE requests SET status = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?2",
         params![status.as_str(), id],
     )?;
+    // Spec §8: a task linked to the request completes when the request is done.
+    if status == Status::Done {
+        crate::work::complete_request_tasks(tx, id)?;
+    }
     Ok(())
 }
 
@@ -609,7 +617,7 @@ async fn act(
                                 if !ok {
                                     return Err(ApiError::Invalid("assignee_invalid"));
                                 }
-                                upsert_task(tx, &id, a, today)?;
+                                crate::work::link_request_task(tx, &id, a, today)?;
                                 if facts.status == Status::New {
                                     set_status(tx, &id, Status::Working)?;
                                 }
@@ -692,12 +700,6 @@ async fn act(
                         }
                         latest_delivery(tx, &id, "approved")?;
                         set_status(tx, &id, Status::Done)?;
-                        tx.execute(
-                            "UPDATE tasks SET done_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-                             WHERE request_id = ?1 AND done_at IS NULL",
-                            [&id],
-                        )
-                        .map_err(DbError::from)?;
                         system_line(tx, &id, json!({"e": "approved", "u": name}))?;
                         notify(tx, Event::Approved, &id, me)?;
                     }
@@ -736,43 +738,6 @@ async fn act(
     Ok(Json(out))
 }
 
-/// Creates or updates the open task linked to a dev request.
-fn upsert_task(
-    tx: &Transaction,
-    request_id: &str,
-    assignee: &str,
-    today: NaiveDate,
-) -> Result<(), DbError> {
-    let (title, client_id, client_name): (String, String, String) = tx.query_row(
-        "SELECT r.title, r.client_id, c.name FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.id = ?1",
-        [request_id],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-    )?;
-    let due = (today + chrono::Days::new(2)).to_string();
-    let group = format!("{client_name} · talepler");
-    let n = tx.execute(
-        "UPDATE tasks SET assignee_id = ?2, title = ?3, due_date = ?4
-         WHERE request_id = ?1 AND done_at IS NULL",
-        params![request_id, assignee, title, due],
-    )?;
-    if n == 0 {
-        tx.execute(
-            "INSERT INTO tasks(id, title, client_id, assignee_id, due_date, group_name, request_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                Uuid::new_v4().to_string(),
-                title,
-                client_id,
-                assignee,
-                due,
-                group,
-                request_id
-            ],
-        )?;
-    }
-    Ok(())
-}
-
 /// Approves every delivery left unanswered for `auto_approve_days` days. Returns the count.
 pub fn auto_approve(
     tx: &Transaction,
@@ -799,12 +764,6 @@ pub fn auto_approve(
     for id in &due {
         latest_delivery(tx, id, "approved")?;
         set_status(tx, id, Status::Done)?;
-        tx.execute(
-            "UPDATE tasks SET done_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-             WHERE request_id = ?1 AND done_at IS NULL",
-            [id],
-        )
-        .map_err(DbError::from)?;
         system_line(tx, id, json!({"e": "auto_approved"}))?;
         audit::record_system(tx, "request.auto_approved", "request", id)?;
         notify(tx, Event::Approved, id, "")?;

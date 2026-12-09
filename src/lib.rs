@@ -13,3 +13,4 @@ pub mod jobs;
 pub mod notify;
 pub mod push;
 pub mod routes;
+pub mod work;
