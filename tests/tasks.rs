@@ -262,3 +262,180 @@ async fn partner_writes_are_limited() {
         "admin and active partner, not the client or disabled one"
     );
 }
+
+async fn open_request(c: &Ctx) -> String {
+    let (s, r) = c
+        .post(
+            &c.client,
+            "/api/requests",
+            json!({"client_id": "A", "target": "dev", "title": "Sepet hatası",
+            "type": "bug", "priority": "normal", "description": "x", "file_ids": []}),
+        )
+        .await;
+    assert_eq!(s, 200, "{r}");
+    r["id"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn linked_task_follows_assignment_and_closes_once() {
+    let c = ctx().await;
+    let a2 = login_as(&c.t.state, Role::Admin, None).await;
+    let id = open_request(&c).await;
+    let act = |action: &'static str, who: Who, body: Value| {
+        let (c, id) = (&c, id.clone());
+        async move {
+            c.post(&who, &format!("/api/requests/{id}/{action}"), body)
+                .await
+        }
+    };
+    assert_eq!(
+        act("assign", c.admin.clone(), json!({"assignee_id": c.admin.2}))
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        act("assign", c.admin.clone(), json!({"assignee_id": a2.2}))
+            .await
+            .0,
+        200
+    );
+    let (_, l) = c.get(&c.admin, "/api/tasks").await;
+    let items = l["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["assignee_id"], json!(a2.2));
+    assert_eq!(items[0]["title"], "Sepet hatası");
+    assert_eq!(items[0]["group"], "Alfa · talepler");
+    assert_eq!(items[0]["request_number"], 1000);
+    assert_eq!(
+        items[0]["due_date"],
+        json!((today(&c.t.state) + chrono::Days::new(2)).to_string())
+    );
+    assert_eq!(
+        scalar(
+            &c.t.state,
+            "SELECT COUNT(*) FROM audit WHERE action = 'task.linked'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        act(
+            "deliver",
+            a2.clone(),
+            json!({"body": "Tamam.", "file_ids": []})
+        )
+        .await
+        .0,
+        200
+    );
+    assert_eq!(act("approve", c.client.clone(), json!({})).await.0, 200);
+    c.t.state
+        .db
+        .write(|tx| {
+            roisey_else::routes::requests::auto_approve(
+                tx,
+                chrono::Utc::now() + chrono::Duration::days(30),
+            )
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        scalar(
+            &c.t.state,
+            "SELECT COUNT(*) FROM tasks WHERE done_at IS NOT NULL"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        scalar(
+            &c.t.state,
+            "SELECT COUNT(*) FROM audit WHERE action = 'task.auto_done'"
+        )
+        .await,
+        1
+    );
+
+    let other = open_request(&c).await;
+    let path = format!("/api/requests/{other}");
+    assert_eq!(
+        c.post(
+            &c.admin,
+            &format!("{path}/assign"),
+            json!({"assignee_id": c.admin.2})
+        )
+        .await
+        .0,
+        200
+    );
+    assert_eq!(
+        c.post(&c.client, &format!("{path}/cancel"), json!({}))
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        scalar(
+            &c.t.state,
+            "SELECT COUNT(*) FROM tasks WHERE done_at IS NULL"
+        )
+        .await,
+        1
+    );
+}
+
+#[tokio::test]
+async fn auto_approval_completes_and_audits_the_linked_task() {
+    let c = ctx().await;
+    let id = open_request(&c).await;
+    let path = format!("/api/requests/{id}");
+    assert_eq!(
+        c.post(
+            &c.admin,
+            &format!("{path}/assign"),
+            json!({"assignee_id": c.admin.2})
+        )
+        .await
+        .0,
+        200
+    );
+    assert_eq!(
+        c.post(
+            &c.admin,
+            &format!("{path}/deliver"),
+            json!({"body": "Tamam.", "file_ids": []})
+        )
+        .await
+        .0,
+        200
+    );
+    for _ in 0..2 {
+        c.t.state
+            .db
+            .write(|tx| {
+                roisey_else::routes::requests::auto_approve(
+                    tx,
+                    chrono::Utc::now() + chrono::Duration::days(30),
+                )
+            })
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        scalar(
+            &c.t.state,
+            "SELECT COUNT(*) FROM tasks WHERE done_at IS NOT NULL"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        scalar(
+            &c.t.state,
+            "SELECT COUNT(*) FROM audit WHERE action = 'task.auto_done'"
+        )
+        .await,
+        1
+    );
+}

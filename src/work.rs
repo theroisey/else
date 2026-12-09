@@ -1,6 +1,10 @@
 //! Shared rules for tasks, reminders and recurring tasks (spec §8).
 
-use rusqlite::{Connection, OptionalExtension};
+use chrono::NaiveDate;
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use uuid::Uuid;
+
+use crate::audit;
 
 use crate::auth::{Actor, Role};
 use crate::db::DbError;
@@ -75,4 +79,62 @@ pub fn assignees(c: &Connection, actor: &Actor) -> Result<Vec<(String, String)>,
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
+}
+
+/// Demo `setAssignee`: assigning a request creates its linked task, or moves the open one.
+/// The title follows the request and the due date restarts at today + 2 days.
+pub fn link_request_task(
+    tx: &Transaction,
+    request_id: &str,
+    assignee: &str,
+    today: NaiveDate,
+) -> Result<(), DbError> {
+    let (title, client_id, client_name): (String, String, String) = tx.query_row(
+        "SELECT r.title, r.client_id, c.name FROM requests r JOIN clients c ON c.id = r.client_id
+         WHERE r.id = ?1",
+        [request_id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    let due = (today + chrono::Days::new(2)).to_string();
+    let n = tx.execute(
+        "UPDATE tasks SET assignee_id = ?2, title = ?3, due_date = ?4
+         WHERE request_id = ?1 AND done_at IS NULL",
+        params![request_id, assignee, title, due],
+    )?;
+    if n == 0 {
+        let id = Uuid::new_v4().to_string();
+        tx.execute(
+            "INSERT INTO tasks(id, title, client_id, assignee_id, due_date, group_name, request_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                id,
+                title,
+                client_id,
+                assignee,
+                due,
+                format!("{client_name} · talepler"),
+                request_id
+            ],
+        )?;
+        audit::record_system(tx, "task.linked", "task", &id)?;
+    }
+    Ok(())
+}
+
+/// Completes the request's open linked tasks. Returns how many were completed.
+pub fn complete_request_tasks(tx: &Transaction, request_id: &str) -> Result<usize, DbError> {
+    let ids: Vec<String> = {
+        let mut st =
+            tx.prepare("SELECT id FROM tasks WHERE request_id = ?1 AND done_at IS NULL")?;
+        st.query_map([request_id], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?
+    };
+    for id in &ids {
+        tx.execute(
+            "UPDATE tasks SET done_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?1",
+            [id],
+        )?;
+        audit::record_system(tx, "task.auto_done", "task", id)?;
+    }
+    Ok(ids.len())
 }
