@@ -133,6 +133,41 @@ describe("TaskRows", () => {
   });
 });
 
+describe("ReminderRows and view-as", () => {
+  const rem = {
+    id: "h1",
+    text: "Ara",
+    at: "2026-12-15T07:00:00Z",
+    owner_id: "me",
+    owner_name: "Ayşe Demir",
+    client_id: null,
+    client_name: null,
+    fired: false,
+    done: false,
+  };
+  it("shows reminder times in APP_TIMEZONE", async () => {
+    mockApi({ "GET /api/reminders": { items: [rem] } });
+    renderAt("/tasks?t=rem", "/tasks", <TasksPage me={meAs("admin", { timezone: "Europe/Istanbul" })} />);
+    expect(await screen.findByText("15 Ara 2026 10:00")).toBeInTheDocument();
+    cleanup();
+    mockApi({ "GET /api/reminders": { items: [rem] } });
+    renderAt("/tasks?t=rem", "/tasks", <TasksPage me={meAs("admin", { timezone: "America/New_York" })} />);
+    expect(await screen.findByText("15 Ara 2026 02:00")).toBeInTheDocument();
+  });
+
+  it("hides the add buttons in view-as", async () => {
+    mockApi({ "GET /api/tasks": { items: [] }, "GET /api/tasks?client_id=A": { items: [] } });
+    const viewAs = { id: "p1", name: "Can", role: "partner" as const, client_id: null, client_name: null };
+    renderAt("/tasks", "/tasks", <TasksPage me={meAs("admin", { view_as: viewAs })} />);
+    await screen.findByText("Görev bulunmuyor.");
+    expect(screen.queryByRole("button", { name: /Yeni görev/ })).toBeNull();
+    cleanup();
+    renderAt("/", "/", <ClientTasksTab me={meAs("admin", { view_as: viewAs })} clientId="A" />);
+    await screen.findByText("Görev bulunmuyor.");
+    expect(screen.queryByRole("button", { name: /Görev ekle/ })).toBeNull();
+  });
+});
+
 describe("dialogs", () => {
   it("partner sees only themself as assignee", async () => {
     mockApi({ "GET /api/tasks/assignees": [{ id: "me", name: "Ayşe Demir" }], "GET /api/clients": [], "GET /api/tasks": { items: [] } });

@@ -34,10 +34,12 @@ export function TasksPage({ me }: { me: Me }) {
         title="Görevler"
         sub={role === "partner" ? "Size atanan ve müşterilerinizle ilgili görevler." : "Tüm görevler, proje gruplarına göre."}
       >
-        <Button variant="pri" onClick={() => setAdding(tab)}>
-          <Icon icon={faPlus} />
-          {ADD[tab]}
-        </Button>
+        {!me.view_as && (
+          <Button variant="pri" onClick={() => setAdding(tab)}>
+            <Icon icon={faPlus} />
+            {ADD[tab]}
+          </Button>
+        )}
       </Head>
       <Seg items={TABS} value={tab} onChange={(t) => setParams(t === "tasks" ? {} : { t }, { replace: true })} />
       {tab === "tasks" && <TaskGroups me={me} />}

@@ -392,7 +392,8 @@ async fn linked_task_follows_assignment_and_closes_once() {
             "SELECT COUNT(*) FROM tasks WHERE done_at IS NULL"
         )
         .await,
-        1
+        0,
+        "a cancelled request drops its open linked task, as unassigning does"
     );
 }
 

@@ -60,6 +60,8 @@ async fn me(State(state): State<AppState>, actor: Actor) -> Result<Json<Value>, 
     let mut v = state.db.read(move |c| profile(c, &actor)).await?;
     // The UI's "today" (date defaults and limits) follows APP_TIMEZONE, like the server's checks.
     v["today"] = json!(crate::domain::clock::today(&state.config).to_string());
+    // Reminder times are entered and shown in APP_TIMEZONE, whatever the browser's zone.
+    v["timezone"] = json!(state.config.timezone.name());
     Ok(Json(v))
 }
 

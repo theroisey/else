@@ -236,6 +236,10 @@ async fn me_returns_profile_and_updates_preferences() {
         today(&t.state).to_string(),
         "today in APP_TIMEZONE"
     );
+    assert_eq!(
+        me["timezone"], "Europe/Istanbul",
+        "reminder times are shown in it"
+    );
 
     let (s, me, _) = req("PATCH", "/api/me")
         .auth(&cookie, &csrf)

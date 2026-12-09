@@ -493,6 +493,13 @@ fn set_status(tx: &Transaction, id: &str, status: Status) -> Result<(), DbError>
     if status == Status::Done {
         crate::work::complete_request_tasks(tx, id)?;
     }
+    // Nobody works on a cancelled request: its open linked task goes, as on unassign.
+    if status == Status::Cancelled {
+        tx.execute(
+            "DELETE FROM tasks WHERE request_id = ?1 AND done_at IS NULL",
+            [id],
+        )?;
+    }
     Ok(())
 }
 
