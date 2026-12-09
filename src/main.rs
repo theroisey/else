@@ -78,6 +78,7 @@ fn serve() -> ExitCode {
         let addr = config.http_address;
         let state = AppState::new(db, config, mailer);
         let mail_health = state.mail_health.clone();
+        roisey_else::jobs::spawn(state.clone());
         let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");
         tracing::info!(%addr, "listening");
         axum::serve(
