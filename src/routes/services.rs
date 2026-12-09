@@ -111,8 +111,21 @@ fn load(
             for k in ["partner_id", "partner_name", "partner_share"] {
                 v["current"].as_object_mut().map(|o| o.remove(k));
             }
-        } else if id.is_some() {
-            v["terms"] = Value::Array(terms);
+        } else {
+            let mut terms = terms;
+            if let Scope::Partner(me) = scope {
+                // A partner sees only their own terms; another partner's name and share stay hidden.
+                let mine = |t: &Value| t["partner_id"].as_str() == Some(me.as_str());
+                if !mine(&v["current"]) {
+                    for k in ["partner_id", "partner_name", "partner_share"] {
+                        v["current"][k] = Value::Null;
+                    }
+                }
+                terms.retain(mine);
+            }
+            if id.is_some() {
+                v["terms"] = Value::Array(terms);
+            }
         }
         out.push(v);
     }
@@ -445,9 +458,12 @@ async fn set_status(
                     }
                     (StatusIn::Active, "paused") => {
                         // Paused months are never backfilled: the next charge is the next 1st.
+                        // A one-time service keeps its single charge pending until its start date.
                         tx.execute(
                             "UPDATE services SET status = 'active',
-                                 generated_through = MAX(COALESCE(generated_through, ''), ?2)
+                                 generated_through = CASE frequency
+                                     WHEN 'monthly' THEN MAX(COALESCE(generated_through, ''), ?2)
+                                     ELSE generated_through END
                              WHERE id = ?1",
                             params![id, period(today)],
                         )

@@ -175,16 +175,24 @@ const MONEY_KEYS = new Set(["clients", "client", "services", "service", "charges
 export function useWrite<TBody extends object, TResult>(method: string) {
   const qc = useQueryClient();
   const rid = useRef<string>(crypto.randomUUID());
+  // The write the current id was first sent with: a retry of the same write reuses the id,
+  // a changed target or body gets a new one, so a replay can never answer for another write.
+  const sent = useRef<string | null>(null);
   const [pending, setPending] = useState(false);
   const fresh = useCallback(() => {
     rid.current = crypto.randomUUID();
+    sent.current = null;
   }, []);
   const run = useCallback(
     async (path: string, body: TBody): Promise<TResult> => {
       setPending(true);
+      const key = JSON.stringify([path, body]);
+      if (sent.current !== null && sent.current !== key) rid.current = crypto.randomUUID();
+      sent.current = key;
       try {
         const out = await api<TResult>(method, path, { ...body, request_id: rid.current });
         rid.current = crypto.randomUUID();
+        sent.current = null;
         // Refresh in the background: the write is done, so a slow or failing refetch must not hold the form.
         void qc.invalidateQueries({ predicate: (q) => MONEY_KEYS.has(String(q.queryKey[0])) });
         return out;

@@ -280,3 +280,74 @@ async fn services_hidden_from_other_roles() {
     }
     let _ = c.get("/api/services").await;
 }
+
+#[tokio::test]
+async fn once_service_paused_before_start_still_bills_after_resume() {
+    let c = ctx().await;
+    let start = c.today() + chrono::Days::new(40);
+    let id = c
+        .create(json!({"frequency": "once", "start_date": start.to_string()}))
+        .await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for status in ["paused", "active"] {
+        let (s, b) = c
+            .post(
+                &format!("/api/services/{id}/status"),
+                json!({"status": status}),
+            )
+            .await;
+        assert_eq!(s, 200, "{b}");
+    }
+    let b = c.get(&format!("/api/services/{id}")).await;
+    assert_eq!(b["next_charge_date"], start.to_string());
+    c.t.state
+        .db
+        .write(move |tx| generate(tx, start))
+        .await
+        .unwrap();
+    assert_eq!(scalar(&c.t.state, "SELECT COUNT(*) FROM charges").await, 1);
+}
+
+#[tokio::test]
+async fn replaced_partner_never_sees_the_new_partners_terms() {
+    let c = ctx().await;
+    let (old_cookie, _, old_id) = login_as(&c.t.state, Role::Partner, None).await;
+    let start = month_start(c.today()) - Months::new(1);
+    let id = c
+        .create(
+            json!({"start_date": start.to_string(), "partner_id": old_id, "partner_share": 3000}),
+        )
+        .await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (s, b) = c
+        .post(
+            &format!("/api/services/{id}/terms"),
+            json!({"effective_from": month_start(c.today()).to_string(), "amount": 10000,
+                   "partner_id": c.partner, "partner_share": 4000}),
+        )
+        .await;
+    assert_eq!(s, 200, "{b}");
+    let (_, detail, _) = req("GET", &format!("/api/services/{id}"))
+        .cookie(&old_cookie)
+        .send(&c.t.router)
+        .await;
+    let (_, list, _) = req("GET", "/api/services")
+        .cookie(&old_cookie)
+        .send(&c.t.router)
+        .await;
+    for body in [&detail, &list] {
+        let text = body.to_string();
+        assert!(!text.contains(&c.partner), "new partner id leaked: {text}");
+        assert!(!text.contains("4000"), "new share leaked: {text}");
+    }
+    assert_eq!(
+        detail["terms"].as_array().unwrap().len(),
+        1,
+        "only own terms"
+    );
+    assert_eq!(detail["current"]["partner_id"], Value::Null);
+}

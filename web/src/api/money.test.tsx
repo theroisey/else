@@ -37,6 +37,33 @@ describe("useWrite", () => {
   });
 });
 
+describe("useWrite request ids", () => {
+  it("keeps the id for a retry of the same write and renews it when the write changes", async () => {
+    const ids: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_: string, init?: RequestInit) => {
+        ids.push(JSON.parse(String(init?.body)).request_id);
+        throw new TypeError("network down");
+      }),
+    );
+    const qc = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useWrite<object, unknown>("POST"), { wrapper });
+    for (const [path, body] of [
+      ["/api/charges/A/payments", { amount: 100 }],
+      ["/api/charges/A/payments", { amount: 100 }],
+      ["/api/charges/B/payments", { amount: 100 }],
+    ] as const) {
+      await act(async () => {
+        await result.current.run(path, body).catch(() => {});
+      });
+    }
+    expect(ids[0]).toBe(ids[1]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+});
+
 describe("useCharges", () => {
   it("does not fetch while disabled", async () => {
     const f = vi.fn(async () => new Response("{}"));
