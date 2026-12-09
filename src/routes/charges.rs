@@ -348,7 +348,8 @@ pub fn insert_payment(
 ) -> Result<String, ApiError> {
     let id = Uuid::new_v4().to_string();
     tx.execute(
-        "INSERT INTO payments(id, charge_id, paid_on, amount, created_by) VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO payments(id, charge_id, paid_on, amount, created_by, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
         params![id, charge_id, paid_on.to_string(), amount, created_by],
     )
     .map_err(DbError::from)?;
@@ -438,8 +439,8 @@ async fn refund(
                 }
                 let id = Uuid::new_v4().to_string();
                 tx.execute(
-                    "INSERT INTO refunds(id, payment_id, refunded_on, amount, reason, created_by)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    "INSERT INTO refunds(id, payment_id, refunded_on, amount, reason, created_by, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
                     params![id, payment_id, body.refunded_on.to_string(), body.amount, reason, actor.user_id],
                 )
                 .map_err(DbError::from)?;
