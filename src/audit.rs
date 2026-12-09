@@ -40,3 +40,17 @@ pub fn record(
     )?;
     Ok(())
 }
+
+/// Audit row for a change made by the server itself (no actor), e.g. charge generation.
+pub fn record_system(
+    tx: &Transaction,
+    action: &'static str,
+    entity: &'static str,
+    entity_id: &str,
+) -> Result<(), DbError> {
+    tx.execute(
+        "INSERT INTO audit(actor_id, action, entity, entity_id) VALUES (NULL, ?1, ?2, ?3)",
+        params![action, entity, entity_id],
+    )?;
+    Ok(())
+}

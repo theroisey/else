@@ -7,3 +7,8 @@ export const CODE_FILE = path.join(E2E_DIR, "code.txt");
 /** One admin per Playwright project, so the 60 s code cooldown never collides. */
 export const adminEmail = (project) => `admin-${project}@else.test`;
 export const PROJECTS = ["desktop", "mobile"];
+/** A second admin per project for the money flows, so its login never meets the login spec's cooldown. */
+export const moneyAdminEmail = (project) => `money-admin-${project}@else.test`;
+/** Users the money spec invites through the API. */
+export const partnerEmail = (project) => `partner-${project}@else.test`;
+export const clientEmail = (project) => `client-${project}@else.test`;

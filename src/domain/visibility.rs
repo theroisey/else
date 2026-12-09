@@ -12,3 +12,69 @@ pub fn require_admin(actor: &Actor) -> Result<(), ApiError> {
         Err(ApiError::Forbidden)
     }
 }
+
+/// Whose data a request may see, from the effective identity (spec §4).
+#[derive(Debug, Clone)]
+pub enum Scope {
+    All,
+    Partner(String),
+    Client(String),
+}
+
+pub fn scope(actor: &Actor) -> Scope {
+    let who = actor.effective();
+    match who.role {
+        Role::Admin => Scope::All,
+        Role::Partner => Scope::Partner(who.user_id),
+        Role::Client => Scope::Client(who.client_id.unwrap_or_default()),
+    }
+}
+
+impl Scope {
+    /// Value bound to the `:scope` named parameter that every condition below uses.
+    pub fn param(&self) -> &str {
+        match self {
+            Scope::All => "",
+            Scope::Partner(id) | Scope::Client(id) => id,
+        }
+    }
+
+    pub fn is_client(&self) -> bool {
+        matches!(self, Scope::Client(_))
+    }
+}
+
+// Each condition mentions `:scope` in every branch, so the same parameter list binds
+// for all roles.
+
+/// Condition on clients aliased `c`.
+pub fn clients_where(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::All => "(:scope = '' OR 1)",
+        Scope::Partner(_) => {
+            "EXISTS (SELECT 1 FROM services vs JOIN service_terms vt ON vt.service_id = vs.id
+                     WHERE vs.client_id = c.id AND vt.partner_id = :scope)"
+        }
+        Scope::Client(_) => "c.id = :scope",
+    }
+}
+
+/// Condition on services aliased `s`.
+pub fn services_where(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::All => "(:scope = '' OR 1)",
+        Scope::Partner(_) => {
+            "EXISTS (SELECT 1 FROM service_terms vt WHERE vt.service_id = s.id AND vt.partner_id = :scope)"
+        }
+        Scope::Client(_) => "s.client_id = :scope",
+    }
+}
+
+/// Condition on charges aliased `ch`.
+pub fn charges_where(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::All => "(:scope = '' OR 1)",
+        Scope::Partner(_) => "ch.partner_id = :scope",
+        Scope::Client(_) => "ch.client_id = :scope",
+    }
+}

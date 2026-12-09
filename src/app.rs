@@ -83,6 +83,12 @@ fn api() -> Router<AppState> {
         .merge(crate::routes::auth::routes())
         .merge(crate::routes::me::routes())
         .merge(crate::routes::users::routes())
+        .merge(crate::routes::clients::routes())
+        .merge(crate::routes::currencies::routes())
+        .merge(crate::routes::services::routes())
+        .merge(crate::routes::charges::routes())
+        .merge(crate::routes::partners::routes())
+        .merge(crate::routes::expenses::routes())
 }
 
 const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; \

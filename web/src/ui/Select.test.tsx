@@ -94,4 +94,19 @@ describe("Select", () => {
     fireEvent.keyDown(button, { key: " " });
     expect(onChange).toHaveBeenCalledWith("b");
   });
+
+  it("keeps the active option visible without scrolling the page or dialog", () => {
+    const spy = vi.fn();
+    const orig = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = spy;
+    try {
+      const { button } = setup();
+      fireEvent.click(button);
+      fireEvent.keyDown(button, { key: "ArrowDown" });
+      expect(screen.getByRole("listbox")).toBeInTheDocument();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = orig;
+    }
+  });
 });

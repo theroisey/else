@@ -102,3 +102,9 @@ where
             .map_err(|_| ApiError::Invalid("invalid_body"))
     }
 }
+
+impl From<crate::domain::money::MoneyError> for ApiError {
+    fn from(_: crate::domain::money::MoneyError) -> Self {
+        ApiError::Internal
+    }
+}

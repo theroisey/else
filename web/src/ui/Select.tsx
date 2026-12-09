@@ -69,7 +69,12 @@ export function Select({ name, value, options, onChange, id, "aria-label": ariaL
 
   useEffect(() => {
     if (!open) return;
-    list.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
+    // Scroll only the list: scrollIntoView would also scroll the dialog, and any outside scroll closes the list.
+    const l = list.current;
+    const el = l?.children[active] as HTMLElement | undefined;
+    if (!l || !el) return;
+    if (el.offsetTop < l.scrollTop) l.scrollTop = el.offsetTop;
+    else if (el.offsetTop + el.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = el.offsetTop + el.offsetHeight - l.clientHeight;
   }, [open, active]);
 
   useEffect(() => {

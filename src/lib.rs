@@ -8,4 +8,5 @@ pub mod db;
 pub mod domain;
 pub mod error;
 pub mod idempotency;
+pub mod jobs;
 pub mod routes;
