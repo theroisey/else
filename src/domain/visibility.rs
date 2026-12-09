@@ -78,3 +78,27 @@ pub fn charges_where(scope: &Scope) -> &'static str {
         Scope::Client(_) => "ch.client_id = :scope",
     }
 }
+
+/// Condition on requests aliased `r`: partners see their clients' requests (spec §4).
+pub fn requests_where(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::All => "(:scope = '' OR 1)",
+        Scope::Partner(_) => {
+            "EXISTS (SELECT 1 FROM services vs JOIN service_terms vt ON vt.service_id = vs.id
+                     WHERE vs.client_id = r.client_id AND vt.partner_id = :scope)"
+        }
+        Scope::Client(_) => "r.client_id = :scope",
+    }
+}
+
+/// Condition on files aliased `f`: the same rule on the file's client.
+pub fn files_where(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::All => "(:scope = '' OR 1)",
+        Scope::Partner(_) => {
+            "EXISTS (SELECT 1 FROM services vs JOIN service_terms vt ON vt.service_id = vs.id
+                     WHERE vs.client_id = f.client_id AND vt.partner_id = :scope)"
+        }
+        Scope::Client(_) => "f.client_id = :scope",
+    }
+}

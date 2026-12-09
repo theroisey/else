@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { NAV, items } from "./nav";
+import { useRequests } from "../api/requests";
 
 const initials = (n: string) =>
   n
@@ -47,6 +48,10 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
   const role = viewed?.role ?? me.role;
   const nav = NAV[role];
   const mob = items(role);
+  // Demo `openReqCount`: what waits on the client, or everything still open for the team.
+  const { data: openReqs } = useRequests("open");
+  const waiting = role === "client" ? ["approval", "info"] : ["new", "review", "info", "approval"];
+  const reqCount = (openReqs?.rows ?? []).filter((r) => waiting.includes(r.status)).length;
   const go = (p: string) => {
     setMore(false);
     navigate(p === "today" ? "/" : `/${p}`);
@@ -93,6 +98,7 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
               >
                 <Icon icon={e.icon} />
                 <span>{e.label}</span>
+                {e.page === "requests" && reqCount > 0 && <span className="cnt">{reqCount}</span>}
               </button>
             ),
           )}

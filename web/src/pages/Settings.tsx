@@ -1,13 +1,19 @@
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { api, setCsrf, type Me, type Theme } from "../api/client";
 import { t } from "../i18n";
 import { applyTheme } from "../theme";
 import { useToast } from "../ui/Toast";
-import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+import { faCircleExclamation, faCircleInfo, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+import { useWrite } from "../api/money";
+import { disablePush, enablePush, pushState, pushSupported } from "../push";
+import { Badge } from "../ui/Badge";
+import { Button } from "../ui/Button";
+import { TextField } from "../ui/Form";
+import { roleOf, useErrorToast } from "./common";
 
-/** Settings: appearance (theme) and sign-out. Profile and notifications arrive in Plan 5. */
+/** Settings: appearance, notifications, the admin's request settings and sign-out. Profile arrives in Plan 5. */
 export function Settings({ me }: { me: Me }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -49,6 +55,8 @@ export function Settings({ me }: { me: Me }) {
         </div>
       </header>
       <div className="grid2c">
+        <Notifications readOnly={readOnly} />
+        {roleOf(me) === "admin" && !readOnly && <RequestSettings />}
         <section className="card">
           <header className="ch">
             <h2>{t("settings.appearance")}</h2>
@@ -86,5 +94,120 @@ export function Settings({ me }: { me: Me }) {
         </section>
       </div>
     </>
+  );
+}
+
+/** Demo `Bildirimler` card: web push on this device; e-mail is only for login codes. */
+function Notifications({ readOnly }: { readOnly: boolean }) {
+  const toast = useToast();
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    pushState()
+      .then((v) => live && setOn(v))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const toggle = async (next: boolean) => {
+    setBusy(true);
+    try {
+      if (next) {
+        if (!pushSupported()) return toast("Bu tarayıcı bildirim desteklemiyor", faCircleInfo);
+        if (await enablePush()) {
+          setOn(true);
+          toast("Bu cihazda bildirimler açıldı");
+        } else {
+          toast("Bildirim izni verilmedi", faCircleInfo);
+        }
+      } else {
+        await disablePush();
+        setOn(false);
+        toast("Bildirimler kapatıldı");
+      }
+    } catch {
+      toast(t("settings.saveFailed"), faTriangleExclamation);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card">
+      <header className="ch">
+        <h2>Bildirimler</h2>
+      </header>
+      <div className="cb flush">
+        <ul className="rows">
+          <li>
+            <div>
+              <div className="t">Telefona bildirim</div>
+              <div className="d">Yeni talep, mesaj ve teslimlerde bu cihaza bildirim gelir.</div>
+            </div>
+            <input
+              type="checkbox"
+              className="switch"
+              aria-label="Telefona bildirim"
+              checked={on}
+              disabled={busy || readOnly}
+              onChange={(e) => void toggle(e.target.checked)}
+            />
+          </li>
+          <li>
+            <div>
+              <div className="t">E-posta</div>
+              <div className="d">Yalnızca giriş kodu gönderilir. Başka e-posta gitmez.</div>
+            </div>
+            <Badge>Sabit</Badge>
+          </li>
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** Admin: how long a delivery waits before it is approved automatically. */
+function RequestSettings() {
+  const { data } = useQuery({
+    queryKey: ["settings"],
+    queryFn: () => api<{ auto_approve_days: number }>("GET", "/api/settings"),
+  });
+  const [days, setDays] = useState<string | null>(null);
+  const w = useWrite<object, { auto_approve_days: number }>("PATCH");
+  const toast = useToast();
+  const fail = useErrorToast();
+  const value = days ?? (data ? String(data.auto_approve_days) : "");
+  const save = async () => {
+    const n = Number(value);
+    if (!/^\d+$/.test(value.trim()) || n < 1 || n > 90) return toast(t("err.days_invalid"), faCircleExclamation);
+    try {
+      await w.run("/api/settings", { auto_approve_days: n });
+      setDays(null);
+      toast("Kaydedildi");
+    } catch (e) {
+      fail(e);
+    }
+  };
+  return (
+    <section className="card">
+      <header className="ch">
+        <h2>Talepler</h2>
+      </header>
+      <div className="cb">
+        <TextField
+          label="Otomatik onay süresi (gün)"
+          inputMode="numeric"
+          value={value}
+          onChange={setDays}
+          hint="Teslimden sonra bu süre içinde yanıt gelmezse talep kendiliğinden tamamlanır."
+        />
+        <div style={{ marginTop: 14 }}>
+          <Button disabled={w.pending || !data} onClick={save}>
+            Kaydet
+          </Button>
+        </div>
+      </div>
+    </section>
   );
 }

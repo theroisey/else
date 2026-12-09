@@ -73,10 +73,24 @@ fn serve() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let vapid = match roisey_else::push::load_or_create_vapid(
+        &config.data_dir,
+        std::env::var("VAPID_PRIVATE_KEY").ok().as_deref(),
+    ) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("VAPID key: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let push = Arc::new(roisey_else::push::WebPushSender::new(
+        vapid,
+        &config.public_origin,
+    ));
     let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
     runtime.block_on(async {
         let addr = config.http_address;
-        let state = AppState::new(db, config, mailer);
+        let state = AppState::new(db, config, mailer, push);
         let mail_health = state.mail_health.clone();
         roisey_else::jobs::spawn(state.clone());
         let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");

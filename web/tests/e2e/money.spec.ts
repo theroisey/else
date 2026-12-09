@@ -10,8 +10,10 @@ async function signIn(page: Page, email: string) {
   fs.rmSync(CODE_FILE, { force: true });
   const sent = await page.request.post("/api/auth/code", { data: { email }, headers: { origin: ORIGIN } });
   expect(sent.ok()).toBe(true);
-  await expect.poll(() => fs.existsSync(CODE_FILE)).toBe(true);
-  const code = fs.readFileSync(CODE_FILE, "utf8").trim();
+  // The dev mailer may create the file before it writes the code: wait for six digits.
+  const read = () => (fs.existsSync(CODE_FILE) ? fs.readFileSync(CODE_FILE, "utf8").trim() : "");
+  await expect.poll(read).toMatch(/^\d{6}$/);
+  const code = read();
   const ok = await page.request.post("/api/auth/verify", { data: { email, code }, headers: { origin: ORIGIN } });
   expect(ok.ok()).toBe(true);
 }
@@ -45,8 +47,13 @@ function iso(d: Date) {
 }
 
 async function pick(page: Page, label: string, option: string) {
-  await page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
-  await page.getByRole("option", { name: option }).click();
+  const button = page.getByRole("dialog").getByRole("button", { name: label, exact: true });
+  // Any scroll closes an open list, so scroll first and let the scroll event pass before opening.
+  await button.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    if ((await page.getByRole("listbox").count()) === 0) await button.click();
+    await page.getByRole("option", { name: option }).click({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 test("money flows across admin, partner and client", async ({ page }, info) => {

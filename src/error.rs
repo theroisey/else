@@ -17,6 +17,7 @@ pub enum ApiError {
     NotFound,
     Invalid(&'static str),
     Conflict(&'static str),
+    TooLarge(&'static str),
     RateLimited,
     Internal,
 }
@@ -31,6 +32,7 @@ impl ApiError {
             ApiError::NotFound => StatusCode::NOT_FOUND,
             ApiError::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY,
             ApiError::Conflict(_) => StatusCode::CONFLICT,
+            ApiError::TooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             ApiError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             ApiError::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -44,7 +46,7 @@ impl ApiError {
             ApiError::BadOrigin => "bad_origin",
             ApiError::BadCsrf => "bad_csrf",
             ApiError::NotFound => "not_found",
-            ApiError::Invalid(c) | ApiError::Conflict(c) => c,
+            ApiError::Invalid(c) | ApiError::Conflict(c) | ApiError::TooLarge(c) => c,
             ApiError::RateLimited => "rate_limited",
             ApiError::Internal => "internal",
         }

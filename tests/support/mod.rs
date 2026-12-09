@@ -14,6 +14,7 @@ use roisey_else::auth::mailer::{MailError, Mailer};
 use roisey_else::auth::session;
 use roisey_else::config::Config;
 use roisey_else::db::{Db, DbError};
+use roisey_else::push::{PushFuture, PushOutcome, PushSender, Subscription};
 use serde_json::Value;
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -41,10 +42,36 @@ impl Mailer for MemoryMailer {
     }
 }
 
+/// Records pushes instead of sending them; endpoints in `gone` answer Gone.
+#[derive(Default)]
+pub struct FakePush {
+    pub sent: Mutex<Vec<(String, Vec<u8>)>>,
+    pub gone: Mutex<Vec<String>>,
+}
+
+impl PushSender for FakePush {
+    fn public_key(&self) -> &str {
+        "BFakeKey"
+    }
+    fn send<'a>(&'a self, sub: &'a Subscription, payload: &'a [u8]) -> PushFuture<'a> {
+        let outcome = if self.gone.lock().unwrap().contains(&sub.endpoint) {
+            PushOutcome::Gone
+        } else {
+            self.sent
+                .lock()
+                .unwrap()
+                .push((sub.endpoint.clone(), payload.to_vec()));
+            PushOutcome::Sent
+        };
+        Box::pin(async move { outcome })
+    }
+}
+
 pub struct TestApp {
     pub router: Router,
     pub state: AppState,
     pub mailer: Arc<MemoryMailer>,
+    pub push: Arc<FakePush>,
     pub dir: TempDir,
 }
 
@@ -74,11 +101,13 @@ pub fn test_app_with_mailer(extra: Router<AppState>, custom: Arc<dyn Mailer>) ->
     .unwrap();
     let db = Db::open(&dir.path().join("else.db")).unwrap();
     let mailer = Arc::new(MemoryMailer::default());
-    let state = AppState::new(db, config, custom);
+    let push = Arc::new(FakePush::default());
+    let state = AppState::new(db, config, custom, push.clone());
     TestApp {
         router: router_with(state.clone(), extra),
         state,
         mailer,
+        push,
         dir,
     }
 }
@@ -207,6 +236,7 @@ pub struct Req {
     uri: String,
     headers: Vec<(String, String)>,
     body: Option<Value>,
+    raw: Option<(String, Vec<u8>)>,
 }
 
 pub fn req(method: &'static str, uri: &str) -> Req {
@@ -215,6 +245,7 @@ pub fn req(method: &'static str, uri: &str) -> Req {
         uri: uri.into(),
         headers: vec![],
         body: None,
+        raw: None,
     }
 }
 
@@ -236,29 +267,89 @@ impl Req {
         self.body = Some(v);
         self
     }
-    pub async fn send(self, app: &Router) -> (StatusCode, Value, Response<()>) {
+    /// A raw body with its content type (multipart uploads).
+    pub fn raw(mut self, content_type: &str, bytes: Vec<u8>) -> Self {
+        self.raw = Some((content_type.into(), bytes));
+        self
+    }
+    /// Sends and returns the raw response body.
+    pub async fn send_bytes(self, app: &Router) -> (StatusCode, Vec<u8>, Response<()>) {
         let mut b = Request::builder().method(self.method).uri(&self.uri);
         for (k, v) in &self.headers {
             b = b.header(k, v);
         }
-        let body = match self.body {
-            Some(v) => {
+        let body = match (self.body, self.raw) {
+            (Some(v), _) => {
                 b = b.header("content-type", "application/json");
                 Body::from(v.to_string())
             }
-            None => Body::empty(),
+            (None, Some((ct, bytes))) => {
+                b = b.header("content-type", ct);
+                Body::from(bytes)
+            }
+            (None, None) => Body::empty(),
         };
         let res = app.clone().oneshot(b.body(body).unwrap()).await.unwrap();
         let (parts, body) = res.into_parts();
-        let bytes = body.collect().await.unwrap().to_bytes();
+        let bytes = body.collect().await.unwrap().to_bytes().to_vec();
+        (parts.status, bytes, Response::from_parts(parts, ()))
+    }
+    pub async fn send(self, app: &Router) -> (StatusCode, Value, Response<()>) {
+        let (status, bytes, res) = self.send_bytes(app).await;
         let json = if bytes.is_empty() {
             Value::Null
         } else {
             serde_json::from_slice(&bytes)
                 .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into()))
         };
-        (parts.status, json, Response::from_parts(parts, ()))
+        (status, json, res)
     }
+}
+
+/// A multipart body with text fields and one file part named `file`.
+pub fn multipart(fields: &[(&str, &str)], file: Option<(&str, &[u8])>) -> (String, Vec<u8>) {
+    let boundary = "XbOuNdArYx";
+    let mut b = Vec::new();
+    for (k, v) in fields {
+        b.extend_from_slice(
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n")
+                .as_bytes(),
+        );
+    }
+    if let Some((name, bytes)) = file {
+        b.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        b.extend_from_slice(bytes);
+        b.extend_from_slice(b"\r\n");
+    }
+    b.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), b)
+}
+
+/// Uploads one file as the given session. Returns (status, json).
+pub async fn upload(
+    t: &TestApp,
+    cookie: &str,
+    csrf: &str,
+    client_id: &str,
+    name: &str,
+    bytes: &[u8],
+) -> (u16, Value) {
+    let rid = rid();
+    let (ct, body) = multipart(
+        &[("request_id", &rid), ("client_id", client_id)],
+        Some((name, bytes)),
+    );
+    let (s, v, _) = req("POST", "/api/files")
+        .auth(cookie, csrf)
+        .raw(&ct, body)
+        .send(&t.router)
+        .await;
+    (s.as_u16(), v)
 }
 
 /// Today in the test config timezone.
@@ -374,6 +465,36 @@ pub async fn text(state: &AppState, sql: &'static str) -> String {
     state
         .db
         .read(move |c| Ok::<_, DbError>(c.query_row(sql, [], |r| r.get(0))?))
+        .await
+        .unwrap()
+}
+
+/// Inserts a request row directly (no thread). Returns (id, number).
+pub async fn insert_request(
+    state: &AppState,
+    client_id: &str,
+    target: &str,
+    partner_id: Option<&str>,
+    opened_by: Option<&str>,
+) -> (String, i64) {
+    let (client_id, target) = (client_id.to_owned(), target.to_owned());
+    let (partner_id, opened_by) = (partner_id.map(str::to_owned), opened_by.map(str::to_owned));
+    state
+        .db
+        .write(move |tx| {
+            let id = uuid::Uuid::new_v4().to_string();
+            let number: i64 = tx.query_row(
+                "SELECT COALESCE(MAX(number) + 1, 1000) FROM requests",
+                [],
+                |r| r.get(0),
+            )?;
+            tx.execute(
+                "INSERT INTO requests(id, number, client_id, opened_by, target, partner_id, assignee_id, title, type)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 'Talep', 'bug')",
+                rusqlite::params![id, number, client_id, opened_by, target, partner_id],
+            )?;
+            Ok::<_, DbError>((id, number))
+        })
         .await
         .unwrap()
 }
