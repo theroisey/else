@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { meAs, mockApi, renderAt } from "../../test-utils";
 import { RequestsPage } from "./RequestsPage";
 import { NewRequestDialog } from "./NewRequestDialog";
@@ -76,19 +70,12 @@ describe("RequestsPage", () => {
     });
     renderAt("/requests", "/requests", <RequestsPage me={meAs("client")} />);
     await waitFor(() =>
-      expect(screen.getAllByRole("tab").map((b) => b.textContent)).toEqual([
-        "Açık2",
-        "Onayınızda0",
-        "Tamamlanan1",
-        "Tümü3",
-      ]),
+      expect(screen.getAllByRole("tab").map((b) => b.textContent)).toEqual(["Açık2", "Onayınızda0", "Tamamlanan1", "Tümü3"]),
     );
     expect(screen.queryByRole("columnheader", { name: "Müşteri" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /Onayınızda/ }));
     expect(await screen.findByText("Onaylanacak")).toBeInTheDocument();
-    expect(calls.some((c) => c.path === "/api/requests?filter=approval")).toBe(
-      true,
-    );
+    expect(calls.some((c) => c.path === "/api/requests?filter=approval")).toBe(true);
   });
 });
 
@@ -99,33 +86,19 @@ describe("NewRequestDialog", () => {
 
   it("hides the client select for clients and lists partner targets", async () => {
     mockApi(targets([{ id: "p1", name: "Mert Kaya" }]));
-    renderAt(
-      "/",
-      "/",
-      <NewRequestDialog open me={meAs("client")} onClose={() => {}} />,
-    );
+    renderAt("/", "/", <NewRequestDialog open me={meAs("client")} onClose={() => {}} />);
     const kime = await screen.findByRole("radiogroup", { name: "Kime" });
-    await waitFor(() =>
-      expect(within(kime).getAllByRole("radio")).toHaveLength(2),
-    );
+    await waitFor(() => expect(within(kime).getAllByRole("radio")).toHaveLength(2));
     expect(within(kime).getByLabelText("Yazılım ekibi")).toBeChecked();
-    expect(
-      within(kime).getByLabelText("Ortak · Mert Kaya"),
-    ).toBeInTheDocument();
+    expect(within(kime).getByLabelText("Ortak · Mert Kaya")).toBeInTheDocument();
     expect(screen.queryByText("Müşteri")).toBeNull();
     expect(screen.queryByText("Bu müşterinin ortağı yok.")).toBeNull();
   });
 
   it("says when the client has no partner", async () => {
     mockApi(targets([]));
-    renderAt(
-      "/",
-      "/",
-      <NewRequestDialog open me={meAs("client")} onClose={() => {}} />,
-    );
-    expect(
-      await screen.findByText("Bu müşterinin ortağı yok."),
-    ).toBeInTheDocument();
+    renderAt("/", "/", <NewRequestDialog open me={meAs("client")} onClose={() => {}} />);
+    expect(await screen.findByText("Bu müşterinin ortağı yok.")).toBeInTheDocument();
   });
 
   it("uploads, submits and opens the new request", async () => {
@@ -139,11 +112,7 @@ describe("NewRequestDialog", () => {
       },
       "POST /api/requests": { id: "r9", number: 1000 },
     });
-    renderAt(
-      "/",
-      "/",
-      <NewRequestDialog open me={meAs("client")} onClose={() => {}} />,
-    );
+    renderAt("/", "/", <NewRequestDialog open me={meAs("client")} onClose={() => {}} />);
     fireEvent.change(await screen.findByLabelText("Başlık"), {
       target: { value: "Sepet hatası" },
     });
@@ -157,14 +126,10 @@ describe("NewRequestDialog", () => {
     expect(await screen.findByText("ekran.png")).toBeInTheDocument();
     const up = calls.find((c) => c.path === "/api/files")!;
     expect(up.body).toMatchObject({ client_id: "A", file: "ekran.png" });
-    expect((up.body as { request_id: string }).request_id).toMatch(
-      /[0-9a-f-]{36}/,
-    );
+    expect((up.body as { request_id: string }).request_id).toMatch(/[0-9a-f-]{36}/);
     fireEvent.click(screen.getByRole("button", { name: "Talebi gönder" }));
     expect(await screen.findByText("elsewhere")).toBeInTheDocument();
-    const post = calls.find(
-      (c) => c.method === "POST" && c.path === "/api/requests",
-    )!;
+    const post = calls.find((c) => c.method === "POST" && c.path === "/api/requests")!;
     expect(post.body).toMatchObject({
       client_id: "A",
       target: "dev",
@@ -178,19 +143,13 @@ describe("NewRequestDialog", () => {
 
   it("refuses a file over 25 MB before any upload", async () => {
     const calls = mockApi(targets([]));
-    renderAt(
-      "/",
-      "/",
-      <NewRequestDialog open me={meAs("client")} onClose={() => {}} />,
-    );
+    renderAt("/", "/", <NewRequestDialog open me={meAs("client")} onClose={() => {}} />);
     const big = new File(["x"], "video.mp4", { type: "video/mp4" });
     Object.defineProperty(big, "size", { value: 26 * 1024 * 1024 });
     fireEvent.change(await screen.findByLabelText("Dosya ekle"), {
       target: { files: [big] },
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Dosya 25 MB’tan büyük olamaz",
-    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Dosya 25 MB’tan büyük olamaz");
     expect(calls.filter((c) => c.path === "/api/files")).toHaveLength(0);
   });
 
@@ -208,14 +167,8 @@ describe("NewRequestDialog", () => {
         },
       ],
     });
-    renderAt(
-      "/",
-      "/",
-      <NewRequestDialog open me={meAs("admin")} onClose={() => {}} />,
-    );
+    renderAt("/", "/", <NewRequestDialog open me={meAs("admin")} onClose={() => {}} />);
     expect(await screen.findByText("Müşteri")).toBeInTheDocument();
-    expect(
-      await screen.findByText("Bu müşterinin ortağı yok."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Bu müşterinin ortağı yok.")).toBeInTheDocument();
   });
 });

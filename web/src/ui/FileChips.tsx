@@ -1,26 +1,11 @@
-import {
-  faFileLines,
-  faFilm,
-  faImage,
-} from "@fortawesome/free-solid-svg-icons";
+import { faFileLines, faFilm, faImage } from "@fortawesome/free-solid-svg-icons";
 import { fileSize, type FileMeta } from "../api/requests";
 import { Icon } from "./Icon";
 
-const iconOf = (mime: string) =>
-  mime.startsWith("image/")
-    ? faImage
-    : mime.startsWith("video/")
-      ? faFilm
-      : faFileLines;
+const iconOf = (mime: string) => (mime.startsWith("image/") ? faImage : mime.startsWith("video/") ? faFilm : faFileLines);
 
 /** One file chip (demo `.file`); a download link when `link` is set. */
-export function FileChip({
-  file,
-  link = true,
-}: {
-  file: FileMeta;
-  link?: boolean;
-}) {
+export function FileChip({ file, link = true }: { file: FileMeta; link?: boolean }) {
   const body = (
     <>
       <Icon icon={iconOf(file.mime)} />

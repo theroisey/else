@@ -13,6 +13,7 @@ import { PartnersPage } from "./pages/partners/PartnersPage";
 import { Settings } from "./pages/Settings";
 import { RequestsPage } from "./pages/requests/RequestsPage";
 import { RequestPage } from "./pages/requests/RequestPage";
+import { FilesPage } from "./pages/files/FilesPage";
 import { items } from "./shell/nav";
 import { Shell } from "./shell/Shell";
 import { useSplash } from "./shell/Splash";
@@ -45,6 +46,8 @@ function content(page: string, id: string | undefined, me: Me, label: string) {
       return <ExpensesPage me={me} />;
     case "requests":
       return <RequestsPage me={me} />;
+    case "files":
+      return <FilesPage me={me} />;
     default:
       return <Placeholder title={label} />;
   }

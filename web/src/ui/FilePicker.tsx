@@ -1,9 +1,5 @@
 import { useId, useState } from "react";
-import {
-  faCircleExclamation,
-  faPaperclip,
-  faXmark,
-} from "@fortawesome/free-solid-svg-icons";
+import { faCircleExclamation, faPaperclip, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { MAX_FILE, uploadFile, type FileMeta } from "../api/requests";
 import { errorText } from "../i18n";
 import { ApiError } from "../api/client";
@@ -47,10 +43,7 @@ export function FilePicker({
         out = [...out, await uploadFile(f, clientId)];
         onChange(out);
       } catch (e) {
-        toast(
-          errorText(e instanceof ApiError ? e.code : "internal"),
-          faCircleExclamation,
-        );
+        toast(errorText(e instanceof ApiError ? e.code : "internal"), faCircleExclamation);
       } finally {
         setBusy((n) => n - 1);
         onBusy?.(false);
@@ -93,13 +86,7 @@ export function FilePicker({
       <>
         <label className="btn sm ghost" style={{ cursor: "pointer" }}>
           <Icon icon={faPaperclip} />
-          <span>
-            {busy
-              ? "Yükleniyor…"
-              : files.length
-                ? `${files.length} dosya`
-                : "Dosya ekle"}
-          </span>
+          <span>{busy ? "Yükleniyor…" : files.length ? `${files.length} dosya` : "Dosya ekle"}</span>
           {input}
         </label>
         {chips}

@@ -13,16 +13,6 @@ const TONE: Record<ReqStatus, Tone> = {
 };
 
 /** Demo `rbadge`. */
-export const ReqBadge = ({ status }: { status: ReqStatus }) => (
-  <Badge tone={TONE[status]}>{t(`req.status.${status}`)}</Badge>
-);
+export const ReqBadge = ({ status }: { status: ReqStatus }) => <Badge tone={TONE[status]}>{t(`req.status.${status}`)}</Badge>;
 
-export const STATUSES: ReqStatus[] = [
-  "new",
-  "review",
-  "working",
-  "info",
-  "approval",
-  "done",
-  "cancelled",
-];
+export const STATUSES: ReqStatus[] = ["new", "review", "working", "info", "approval", "done", "cancelled"];

@@ -67,11 +67,7 @@ const delivered = (over: Partial<RequestDetail> = {}) =>
     ...over,
   });
 
-function open(
-  role: Role,
-  d: RequestDetail,
-  extra: Record<string, unknown> = {},
-) {
+function open(role: Role, d: RequestDetail, extra: Record<string, unknown> = {}) {
   const calls = mockApi({
     "GET /api/requests/r1": d,
     "POST /api/notifications/read": { marked: 0 },
@@ -83,11 +79,7 @@ function open(
     "GET /api/request-targets?client_id=A": [{ id: "p1", name: "Mert Kaya" }],
     ...extra,
   });
-  renderAt(
-    "/requests/r1",
-    "/requests/:id",
-    <RequestPage me={meAs(role, { id: role === "admin" ? "a1" : "c1" })} />,
-  );
+  renderAt("/requests/r1", "/requests/:id", <RequestPage me={meAs(role, { id: role === "admin" ? "a1" : "c1" })} />);
   return calls;
 }
 
@@ -110,29 +102,15 @@ describe("RequestPage", () => {
     expect(await screen.findByText(/Durum: Çalışılıyor/)).toBeInTheDocument();
     expect(screen.getByText("Müşteri")).toBeInTheDocument();
     await waitFor(() =>
-      expect(
-        calls.some(
-          (c) =>
-            c.path === "/api/notifications/read" &&
-            (c.body as { request: string }).request === "r1",
-        ),
-      ).toBe(true),
+      expect(calls.some((c) => c.path === "/api/notifications/read" && (c.body as { request: string }).request === "r1")).toBe(true),
     );
   });
 
   it("shows approve and revise to the requester side only", async () => {
     open("client", delivered({ requester_side: true }));
-    expect(
-      await screen.findByRole("button", { name: "Onayla" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Revizyon iste" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "10 gün içinde yanıt verilmezse talep kendiliğinden tamamlanır.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Onayla" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Revizyon iste" })).toBeInTheDocument();
+    expect(screen.getByText("10 gün içinde yanıt verilmezse talep kendiliğinden tamamlanır.")).toBeInTheDocument();
     cleanup();
     open("admin", delivered({ can_handle: true }));
     expect(await screen.findByText("Düzeltildi.")).toBeInTheDocument();
@@ -144,22 +122,14 @@ describe("RequestPage", () => {
       "POST /api/requests/r1/approve": delivered(),
     });
     fireEvent.click(await screen.findByRole("button", { name: "Onayla" }));
-    await waitFor(() =>
-      expect(calls.some((c) => c.path === "/api/requests/r1/approve")).toBe(
-        true,
-      ),
-    );
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/requests/r1/approve")).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "Revizyon iste" }));
     const buttons = await screen.findAllByRole("button", {
       name: "Revizyon iste",
     });
     fireEvent.click(buttons[buttons.length - 1]);
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Neyin değişmesi gerektiğini yazın",
-    );
-    expect(
-      calls.filter((c) => c.path === "/api/requests/r1/revise"),
-    ).toHaveLength(0);
+    expect(await screen.findByRole("status")).toHaveTextContent("Neyin değişmesi gerektiğini yazın");
+    expect(calls.filter((c) => c.path === "/api/requests/r1/revise")).toHaveLength(0);
   });
 
   it("handler changes status and assignee", async () => {
@@ -169,47 +139,27 @@ describe("RequestPage", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: /Durum/ }));
     fireEvent.click(screen.getByRole("option", { name: "Çalışılıyor" }));
-    await waitFor(() =>
-      expect(
-        calls.find((c) => c.path === "/api/requests/r1/status")?.body,
-      ).toMatchObject({ status: "working" }),
-    );
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/requests/r1/status")?.body).toMatchObject({ status: "working" }));
     fireEvent.click(screen.getByRole("button", { name: /Atanan/ }));
     fireEvent.click(await screen.findByRole("option", { name: "Deniz" }));
-    await waitFor(() =>
-      expect(
-        calls.find((c) => c.path === "/api/requests/r1/assign")?.body,
-      ).toMatchObject({ assignee_id: "a2" }),
-    );
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/requests/r1/assign")?.body).toMatchObject({ assignee_id: "a2" }));
   });
 
   it("hands a dev request over to a partner", async () => {
     const calls = open("admin", detail({ can_handle: true }), {
       "POST /api/requests/r1/handover": detail(),
     });
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Ortağa devret" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Ortağa devret" }));
     fireEvent.click(await screen.findByLabelText("Mert Kaya"));
     fireEvent.click(screen.getByRole("button", { name: "Devret" }));
-    await waitFor(() =>
-      expect(
-        calls.find((c) => c.path === "/api/requests/r1/handover")?.body,
-      ).toMatchObject({ partner_id: "p1" }),
-    );
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/requests/r1/handover")?.body).toMatchObject({ partner_id: "p1" }));
   });
 
   it("a closed request has no compose", async () => {
     open("client", detail({ status: "done", requester_side: true }));
-    expect(
-      await screen.findByText(
-        "Bu talep kapandı. Yeni bir konu için yeni talep açabilirsiniz.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Bu talep kapandı. Yeni bir konu için yeni talep açabilirsiniz.")).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Bir yanıt yazın…")).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Talebi geri çek" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Talebi geri çek" })).toBeNull();
   });
 
   it("sends a message from the compose box", async () => {
@@ -221,12 +171,8 @@ describe("RequestPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
     await waitFor(() =>
-      expect(
-        calls.find((c) => c.path === "/api/requests/r1/messages")?.body,
-      ).toMatchObject({ body: "Hâlâ aynı.", file_ids: [] }),
+      expect(calls.find((c) => c.path === "/api/requests/r1/messages")?.body).toMatchObject({ body: "Hâlâ aynı.", file_ids: [] }),
     );
-    expect(
-      screen.getByRole("button", { name: "Talebi geri çek" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Talebi geri çek" })).toBeInTheDocument();
   });
 });

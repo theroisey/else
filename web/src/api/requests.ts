@@ -1,20 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, csrfToken } from "./client";
 
-export type ReqStatus =
-  "new" | "review" | "working" | "info" | "approval" | "done" | "cancelled";
+export type ReqStatus = "new" | "review" | "working" | "info" | "approval" | "done" | "cancelled";
 export type ReqType = "bug" | "change" | "new" | "ads" | "question";
 export type Priority = "normal" | "urgent";
 export type Target = "dev" | "partner";
-export type ReqFilter =
-  | "open"
-  | "approval"
-  | "done"
-  | "all"
-  | "mine"
-  | "dev"
-  | "partner"
-  | "unassigned";
+export type ReqFilter = "open" | "approval" | "done" | "all" | "mine" | "dev" | "partner" | "unassigned";
 
 export type FileMeta = { id: string; name: string; mime: string; size: number };
 
@@ -90,8 +81,7 @@ export type RequestDetail = {
 
 export type Notification = {
   id: string;
-  kind:
-    "created" | "message" | "delivered" | "approved" | "revision" | "assigned";
+  kind: "created" | "message" | "delivered" | "approved" | "revision" | "assigned";
   request_id: string;
   request_number: number;
   read: boolean;
@@ -119,11 +109,7 @@ export const useRequest = (id: string) =>
 export const useRequestTargets = (clientId: string) =>
   useQuery({
     queryKey: ["request-targets", clientId],
-    queryFn: () =>
-      api<{ id: string; name: string }[]>(
-        "GET",
-        `/api/request-targets?client_id=${clientId}`,
-      ),
+    queryFn: () => api<{ id: string; name: string }[]>("GET", `/api/request-targets?client_id=${clientId}`),
     enabled: !!clientId,
   });
 export const useNotifications = () =>
@@ -143,10 +129,7 @@ export const useClientFiles = (clientId: string) =>
 export const MAX_FILE = 25 * 1024 * 1024;
 
 /** Uploads one file for `clientId`; it stays staged until a request item attaches it. */
-export async function uploadFile(
-  file: File,
-  clientId: string,
-): Promise<FileMeta> {
+export async function uploadFile(file: File, clientId: string): Promise<FileMeta> {
   if (file.size > MAX_FILE) throw new ApiError(413, "file_too_large");
   const form = new FormData();
   form.set("request_id", crypto.randomUUID());
@@ -163,19 +146,13 @@ export async function uploadFile(
   });
   const text = await res.text();
   const data = text ? (JSON.parse(text) as unknown) : null;
-  if (!res.ok)
-    throw new ApiError(
-      res.status,
-      (data as { error?: string } | null)?.error ?? "internal",
-    );
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string } | null)?.error ?? "internal");
   return data as FileMeta;
 }
 
 /** Demo size label: "1,4 MB" or "320 KB". */
 export const fileSize = (n: number) =>
-  n > 1048576
-    ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB`
-    : `${Math.max(1, Math.round(n / 1024))} KB`;
+  n > 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 export type UserRow = {
   id: string;
@@ -189,6 +166,5 @@ export const useAdmins = (enabled: boolean) =>
     queryKey: ["users"],
     queryFn: () => api<UserRow[]>("GET", "/api/users"),
     enabled,
-    select: (list) =>
-      list.filter((u) => u.role === "admin" && u.status === "active"),
+    select: (list) => list.filter((u) => u.role === "admin" && u.status === "active"),
   });

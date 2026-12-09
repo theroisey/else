@@ -2,11 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import type { Me } from "../../api/client";
-import {
-  useRequests,
-  type ReqFilter,
-  type RequestRow,
-} from "../../api/requests";
+import { useRequests, type ReqFilter, type RequestRow } from "../../api/requests";
 import { t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
@@ -16,30 +12,29 @@ import { Av, Card, fd, Head, roleOf, short } from "../common";
 import { ReqBadge } from "./labels";
 import { NewRequestDialog } from "./NewRequestDialog";
 
-const SEGMENTS: Record<"admin" | "partner" | "client", [ReqFilter, string][]> =
-  {
-    client: [
-      ["open", "Açık"],
-      ["approval", "Onayınızda"],
-      ["done", "Tamamlanan"],
-      ["all", "Tümü"],
-    ],
-    partner: [
-      ["open", "Açık"],
-      ["mine", "Size gelen"],
-      ["dev", "Yazılımda"],
-      ["done", "Tamamlanan"],
-      ["all", "Tümü"],
-    ],
-    admin: [
-      ["open", "Açık"],
-      ["unassigned", "Atanmamış"],
-      ["dev", "Yazılım"],
-      ["partner", "Ortaklar"],
-      ["done", "Tamamlanan"],
-      ["all", "Tümü"],
-    ],
-  };
+const SEGMENTS: Record<"admin" | "partner" | "client", [ReqFilter, string][]> = {
+  client: [
+    ["open", "Açık"],
+    ["approval", "Onayınızda"],
+    ["done", "Tamamlanan"],
+    ["all", "Tümü"],
+  ],
+  partner: [
+    ["open", "Açık"],
+    ["mine", "Size gelen"],
+    ["dev", "Yazılımda"],
+    ["done", "Tamamlanan"],
+    ["all", "Tümü"],
+  ],
+  admin: [
+    ["open", "Açık"],
+    ["unassigned", "Atanmamış"],
+    ["dev", "Yazılım"],
+    ["partner", "Ortaklar"],
+    ["done", "Tamamlanan"],
+    ["all", "Tümü"],
+  ],
+};
 
 const SUB = {
   client: "Ortağınıza ya da yazılım ekibine yazın, dosya gönderin.",
@@ -62,31 +57,17 @@ export function RequestsPage({ me }: { me: Me }) {
           Yeni talep
         </Button>
       </Head>
-      <Seg
-        items={SEGMENTS[role].map(([id, label]) => [id, label, counts?.[id]])}
-        value={filter}
-        onChange={setFilter}
-      />
+      <Seg items={SEGMENTS[role].map(([id, label]) => [id, label, counts?.[id]])} value={filter} onChange={setFilter} />
       <Card>
         <RequestTable list={data?.rows ?? []} showClient={role !== "client"} />
       </Card>
-      <NewRequestDialog
-        open={adding}
-        me={me}
-        onClose={() => setAdding(false)}
-      />
+      <NewRequestDialog open={adding} me={me} onClose={() => setAdding(false)} />
     </>
   );
 }
 
 /** Demo `reqTable`. */
-export function RequestTable({
-  list,
-  showClient = true,
-}: {
-  list: RequestRow[];
-  showClient?: boolean;
-}) {
+export function RequestTable({ list, showClient = true }: { list: RequestRow[]; showClient?: boolean }) {
   const nav = useNavigate();
   if (!list.length) return <Empty>Talep bulunmuyor.</Empty>;
   return (
@@ -104,13 +85,10 @@ export function RequestTable({
         </thead>
         <tbody>
           {list.map((r) => (
-            <tr
-              key={r.id}
-              className="click"
-              onClick={() => nav(`/requests/${r.id}`)}
-            >
+            <tr key={r.id} className="click" onClick={() => nav(`/requests/${r.id}`)}>
               <td data-l="Talep">
                 <b>{r.title}</b>
+                {r.unread > 0 && <span className="udot" aria-label="Okunmamış" />}
                 <div className="sub">
                   #{r.number} · {t(`req.type.${r.type}`)}
                   {r.priority === "urgent" && (
@@ -122,9 +100,7 @@ export function RequestTable({
                 </div>
               </td>
               {showClient && <td data-l="Müşteri">{short(r.client_name)}</td>}
-              <td data-l="Kime">
-                {r.target === "dev" ? t("req.dev") : r.partner_name}
-              </td>
+              <td data-l="Kime">{r.target === "dev" ? t("req.dev") : r.partner_name}</td>
               <td data-l="Durum">
                 <ReqBadge status={r.status} />
               </td>

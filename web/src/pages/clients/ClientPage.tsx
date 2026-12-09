@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { faInbox, faPen, faPlus } from "@fortawesome/free-solid-svg-icons";
 import type { Me } from "../../api/client";
 import { useCharges, useClient, useServices } from "../../api/money";
@@ -17,10 +17,15 @@ import { ServicesTable } from "../services/ServicesTable";
 import { Back, Card, Head, roleOf } from "../common";
 import { NewClientDialog } from "./ClientsPage";
 import { ClientChargesTab, ClientPayButton } from "../charges/ClientChargesTab";
+import { useRequests } from "../../api/requests";
+import { FilesTable } from "../files/FilesTable";
+import { RequestTable } from "../requests/RequestsPage";
+import { NewRequestDialog } from "../requests/NewRequestDialog";
+import { ReqBadge } from "../requests/labels";
 
 type Tab = "ozet" | "hizmet" | "borc" | "talep" | "gorev" | "dosya" | "kisi" | "gecmis";
 
-/** Demo `P.client`. Requests, tasks, files, users and history tabs arrive in later plans. */
+/** Demo `P.client`. Tasks, users and history tabs arrive in later plans. */
 export function ClientPage({ me }: { me: Me }) {
   const { id = "" } = useParams();
   const role = roleOf(me);
@@ -31,7 +36,12 @@ export function ClientPage({ me }: { me: Me }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const { data: reqs } = useRequests("all");
+  const nav = useNavigate();
   if (!c) return null;
+  const clientReqs = (reqs?.rows ?? []).filter((r) => r.client_id === c.id);
+  const openReqs = clientReqs.filter((r) => r.status !== "done" && r.status !== "cancelled");
   const tabs: [Tab, string][] = [
     ["ozet", "Özet"],
     ["hizmet", "Hizmetler"],
@@ -70,7 +80,12 @@ export function ClientPage({ me }: { me: Me }) {
               <Kpi label={`Açık bakiye${role === "partner" ? " · ortak hizmetler" : ""}`} sub={`${openRows.length} açık borç`}>
                 <CurrencyLines totals={c.open} />
               </Kpi>
-              <Kpi label="Vadesi geçen" sub={`${overdueCount} borç`} tone="da" bar={openRows.length ? (overdueCount / openRows.length) * 100 : 0}>
+              <Kpi
+                label="Vadesi geçen"
+                sub={`${overdueCount} borç`}
+                tone="da"
+                bar={openRows.length ? (overdueCount / openRows.length) * 100 : 0}
+              >
                 <CurrencyLines totals={c.overdue} />
               </Kpi>
               <Kpi label="Aktif hizmet" sub={`${services.length} hizmetten`} tone="ac">
@@ -99,7 +114,23 @@ export function ClientPage({ me }: { me: Me }) {
                 )}
               </Card>
               <Card title="Açık talepler">
-                <Empty icon={faInbox}>Açık talep yok.</Empty>
+                {openReqs.length ? (
+                  <ul className="rows">
+                    {openReqs.map((r) => (
+                      <li key={r.id} className="click" onClick={() => nav(`/requests/${r.id}`)}>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="t">{r.title}</div>
+                          <div className="d">
+                            #{r.number} · {r.target === "dev" ? "Yazılım" : "Ortak"}
+                          </div>
+                        </div>
+                        <ReqBadge status={r.status} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Empty icon={faInbox}>Açık talep yok.</Empty>
+                )}
               </Card>
             </div>
           </>
@@ -120,8 +151,27 @@ export function ClientPage({ me }: { me: Me }) {
           </>
         )}
         {tab === "borc" && <ClientChargesTab me={me} clientId={c.id} />}
-        {!["ozet", "hizmet", "borc"].includes(tab) && <Placeholder title={tabs.find((x) => x[0] === tab)?.[1] ?? ""} />}
+        {tab === "talep" && (
+          <>
+            <Card>
+              <RequestTable list={clientReqs} showClient={false} />
+            </Card>
+            <p className="below">
+              <Button onClick={() => setOpening(true)}>
+                <Icon icon={faPlus} />
+                Talep aç
+              </Button>
+            </p>
+          </>
+        )}
+        {tab === "dosya" && (
+          <Card>
+            <FilesTable clientId={c.id} />
+          </Card>
+        )}
+        {!["ozet", "hizmet", "borc", "talep", "dosya"].includes(tab) && <Placeholder title={tabs.find((x) => x[0] === tab)?.[1] ?? ""} />}
       </div>
+      <NewRequestDialog open={opening} me={me} clientId={c.id} onClose={() => setOpening(false)} />
       {role === "admin" && (
         <>
           <NewClientDialog key={c.id + String(editing)} open={editing} onClose={() => setEditing(false)} client={c} />

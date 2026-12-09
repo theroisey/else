@@ -9,15 +9,7 @@ import { useToast } from "../../ui/Toast";
 import { useErrorToast } from "../common";
 
 /** Demo `A.revise`. */
-export function ReviseDialog({
-  open,
-  q,
-  onClose,
-}: {
-  open: boolean;
-  q: RequestDetail;
-  onClose: () => void;
-}) {
+export function ReviseDialog({ open, q, onClose }: { open: boolean; q: RequestDetail; onClose: () => void }) {
   const [reason, setReason] = useState("");
   const [files, setFiles] = useState<FileMeta[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -29,8 +21,7 @@ export function ReviseDialog({
     if (open) freshId();
   }, [open, freshId]);
   const submit = async () => {
-    if (!reason.trim())
-      return toast("Neyin değişmesi gerektiğini yazın", faCircleExclamation);
+    if (!reason.trim()) return toast("Neyin değişmesi gerektiğini yazın", faCircleExclamation);
     try {
       await w.run(`/api/requests/${q.id}/revise`, {
         reason: reason.trim(),
@@ -52,11 +43,7 @@ export function ReviseDialog({
       footer={
         <>
           <Button onClick={onClose}>Vazgeç</Button>
-          <Button
-            variant="pri"
-            disabled={w.pending || uploading}
-            onClick={submit}
-          >
+          <Button variant="pri" disabled={w.pending || uploading} onClick={submit}>
             Revizyon iste
           </Button>
         </>
@@ -64,19 +51,9 @@ export function ReviseDialog({
     >
       <label className="fld">
         Neyin değişmesi gerekiyor?
-        <textarea
-          aria-label="Neyin değişmesi gerekiyor?"
-          required
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
+        <textarea aria-label="Neyin değişmesi gerekiyor?" required value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
-      <FilePicker
-        clientId={q.client_id}
-        files={files}
-        onChange={setFiles}
-        onBusy={setUploading}
-      />
+      <FilePicker clientId={q.client_id} files={files} onChange={setFiles} onBusy={setUploading} />
     </Dialog>
   );
 }

@@ -3,13 +3,7 @@ import { useNavigate } from "react-router";
 import { faCircleExclamation } from "@fortawesome/free-solid-svg-icons";
 import type { Me } from "../../api/client";
 import { useClients, useWrite } from "../../api/money";
-import {
-  useRequestTargets,
-  type FileMeta,
-  type Priority,
-  type ReqType,
-  type RequestDetail,
-} from "../../api/requests";
+import { useRequestTargets, type FileMeta, type Priority, type ReqType, type RequestDetail } from "../../api/requests";
 import { t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -22,17 +16,7 @@ const TYPES: ReqType[] = ["bug", "change", "new", "ads", "question"];
 const PRIORITIES: Priority[] = ["normal", "urgent"];
 
 /** Demo `A.newReq`. `clientId` preselects the client (from a client page). */
-export function NewRequestDialog({
-  open,
-  me,
-  clientId,
-  onClose,
-}: {
-  open: boolean;
-  me: Me;
-  clientId?: string;
-  onClose: () => void;
-}) {
+export function NewRequestDialog({ open, me, clientId, onClose }: { open: boolean; me: Me; clientId?: string; onClose: () => void }) {
   const role = roleOf(me);
   const own = me.view_as?.client_id ?? me.client_id ?? "";
   const { data: clients = [] } = useClients();
@@ -63,10 +47,8 @@ export function NewRequestDialog({
     setFiles([]);
   };
   const submit = async () => {
-    if (!title.trim())
-      return toast(t("err.title_required"), faCircleExclamation);
-    if (!text.trim())
-      return toast(t("err.description_required"), faCircleExclamation);
+    if (!title.trim()) return toast(t("err.title_required"), faCircleExclamation);
+    if (!text.trim()) return toast(t("err.description_required"), faCircleExclamation);
     try {
       const r = await w.run("/api/requests", {
         client_id: cid,
@@ -93,11 +75,7 @@ export function NewRequestDialog({
       footer={
         <>
           <Button onClick={onClose}>Vazgeç</Button>
-          <Button
-            variant="pri"
-            disabled={w.pending || uploading || !cid}
-            onClick={submit}
-          >
+          <Button variant="pri" disabled={w.pending || uploading || !cid} onClick={submit}>
             Talebi gönder
           </Button>
         </>
@@ -117,23 +95,10 @@ export function NewRequestDialog({
         name="to"
         value={to}
         onChange={setTo}
-        options={[
-          ["dev", t("req.dev")] as [string, string],
-          ...targets.map(
-            (p) => [p.id, `Ortak · ${p.name}`] as [string, string],
-          ),
-        ]}
+        options={[["dev", t("req.dev")] as [string, string], ...targets.map((p) => [p.id, `Ortak · ${p.name}`] as [string, string])]}
       />
-      {targets.length === 0 && (
-        <span className="h">Bu müşterinin ortağı yok.</span>
-      )}
-      <TextField
-        label="Başlık"
-        value={title}
-        onChange={setTitle}
-        required
-        placeholder="Kısaca ne gerekiyor?"
-      />
+      {targets.length === 0 && <span className="h">Bu müşterinin ortağı yok.</span>}
+      <TextField label="Başlık" value={title} onChange={setTitle} required placeholder="Kısaca ne gerekiyor?" />
       <div className="grid2">
         <SelectField
           label="Tür"

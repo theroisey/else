@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  faCircleExclamation,
-  faCircleInfo,
-} from "@fortawesome/free-solid-svg-icons";
+import { faCircleExclamation, faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 import { useWrite } from "../../api/money";
 import type { FileMeta, RequestDetail } from "../../api/requests";
 import { Button } from "../../ui/Button";
@@ -13,15 +10,7 @@ import { useToast } from "../../ui/Toast";
 import { useErrorToast } from "../common";
 
 /** Demo `A.deliver`. */
-export function DeliverDialog({
-  open,
-  q,
-  onClose,
-}: {
-  open: boolean;
-  q: RequestDetail;
-  onClose: () => void;
-}) {
+export function DeliverDialog({ open, q, onClose }: { open: boolean; q: RequestDetail; onClose: () => void }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<FileMeta[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -33,8 +22,7 @@ export function DeliverDialog({
     if (open) freshId();
   }, [open, freshId]);
   const submit = async () => {
-    if (!text.trim())
-      return toast("Teslim açıklamasını yazın", faCircleExclamation);
+    if (!text.trim()) return toast("Teslim açıklamasını yazın", faCircleExclamation);
     try {
       await w.run(`/api/requests/${q.id}/deliver`, {
         body: text.trim(),
@@ -56,11 +44,7 @@ export function DeliverDialog({
       footer={
         <>
           <Button onClick={onClose}>Vazgeç</Button>
-          <Button
-            variant="pri"
-            disabled={w.pending || uploading}
-            onClick={submit}
-          >
+          <Button variant="pri" disabled={w.pending || uploading} onClick={submit}>
             Teslim et
           </Button>
         </>
@@ -85,10 +69,7 @@ export function DeliverDialog({
       />
       <p className="note">
         <Icon icon={faCircleInfo} />
-        <span>
-          Talebi açan kişi onaylar ya da revizyon ister. Süresinde yanıt
-          gelmezse kendiliğinden tamamlanır.
-        </span>
+        <span>Talebi açan kişi onaylar ya da revizyon ister. Süresinde yanıt gelmezse kendiliğinden tamamlanır.</span>
       </p>
     </Dialog>
   );

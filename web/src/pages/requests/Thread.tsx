@@ -18,9 +18,7 @@ export function eventText(e: SysEvent | null): string {
     case "unassigned":
       return "Atama kaldırıldı";
     case "handover":
-      return e.to === "partner"
-        ? `Ortağa devredildi · ${e.u}`
-        : "Yazılım ekibine devredildi";
+      return e.to === "partner" ? `Ortağa devredildi · ${e.u}` : "Yazılım ekibine devredildi";
     case "approved":
       return `${e.u} teslimi onayladı`;
     case "auto_approved":
@@ -52,9 +50,7 @@ export function Thread({
   onRevise: () => void;
   busy: boolean;
 }) {
-  const lastDelivery = [...q.items]
-    .reverse()
-    .find((i) => i.kind === "delivery");
+  const lastDelivery = [...q.items].reverse().find((i) => i.kind === "delivery");
   return (
     <>
       {q.items.map((m) => (
@@ -97,9 +93,7 @@ function Item({
     );
   }
   if (m.kind === "delivery") {
-    const days = q.approval_deadline
-      ? daysBetween(m.created_at.slice(0, 10), q.approval_deadline)
-      : null;
+    const days = q.approval_deadline ? daysBetween(m.created_at.slice(0, 10), q.approval_deadline) : null;
     return (
       <div className="dlv">
         <div className="dt">
@@ -108,9 +102,7 @@ function Item({
           <Badge tone="ac">Teslim</Badge>
           <span style={{ marginLeft: "auto" }}>{fd(m.created_at)}</span>
         </div>
-        <p style={{ margin: 0, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
-          {m.body}
-        </p>
+        <p style={{ margin: 0, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{m.body}</p>
         <FileChips files={m.files} />
         {m.delivery_result === "approved" ? (
           <p style={{ margin: "12px 0 0" }}>
@@ -153,9 +145,7 @@ function Item({
         <div className="mh">
           <span>
             <b>{name}</b>
-            {m.author_role && (
-              <span className="rl">{ROLE_LABEL[m.author_role]}</span>
-            )}
+            {m.author_role && <span className="rl">{ROLE_LABEL[m.author_role]}</span>}
           </span>
           <span>{fd(m.created_at)}</span>
         </div>

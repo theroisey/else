@@ -57,3 +57,6 @@ i>.svg-inline--fa{height:1em;vertical-align:-.125em}
 .file-wrap{display:inline-flex;align-items:center;gap:2px}
 .file-x{width:26px;height:26px;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:var(--r-sm);font-size:11px}
 .file-x:hover{color:var(--da)}
+
+/* Okunmamış bildirimi olan talep satırı */
+.udot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--da);margin-left:8px;vertical-align:middle}

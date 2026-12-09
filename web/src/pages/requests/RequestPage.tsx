@@ -1,22 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  faBoxOpen,
-  faCircleExclamation,
-  faLock,
-  faPaperPlane,
-  faRightLeft,
-} from "@fortawesome/free-solid-svg-icons";
+import { faBoxOpen, faCircleExclamation, faLock, faPaperPlane, faRightLeft } from "@fortawesome/free-solid-svg-icons";
 import { api, type Me } from "../../api/client";
 import { useWrite } from "../../api/money";
-import {
-  useAdmins,
-  useRequest,
-  type FileMeta,
-  type RequestDetail,
-  type ReqStatus,
-} from "../../api/requests";
+import { useAdmins, useRequest, type FileMeta, type RequestDetail, type ReqStatus } from "../../api/requests";
 import { t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { FilePicker } from "../../ui/FilePicker";
@@ -57,15 +45,11 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
   const meId = me.view_as?.id ?? me.id;
   const closed = q.status === "done" || q.status === "cancelled";
   const handler = q.can_handle && !closed;
-  const { data: admins = [] } = useAdmins(
-    handler && role === "admin" && q.target === "dev",
-  );
+  const { data: admins = [] } = useAdmins(handler && role === "admin" && q.target === "dev");
   const act = useWrite<object, RequestDetail>("POST");
   const toast = useToast();
   const fail = useErrorToast();
-  const [dialog, setDialog] = useState<
-    null | "deliver" | "revise" | "transfer"
-  >(null);
+  const [dialog, setDialog] = useState<null | "deliver" | "revise" | "transfer">(null);
   const run = async (action: string, body: object, done?: string) => {
     try {
       await act.run(`/api/requests/${q.id}/${action}`, body);
@@ -89,27 +73,20 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
   return (
     <>
       <Back to="/requests" label="Talepler" />
-      <Head
-        title={q.title}
-        sub={`#${q.number} · ${short(q.client_name)} · ${q.opened_by_name ?? "—"} açtı, ${fd(q.created_at)}`}
-      />
+      <Head title={q.title} sub={`#${q.number} · ${short(q.client_name)} · ${q.opened_by_name ?? "—"} açtı, ${fd(q.created_at)}`} />
       <div className="rq">
         <div className="thread">
           <Thread
             q={q}
             meId={meId}
             busy={act.pending}
-            onApprove={() =>
-              run("approve", {}, "Teşekkürler, talep tamamlandı")
-            }
+            onApprove={() => run("approve", {}, "Teşekkürler, talep tamamlandı")}
             onRevise={() => setDialog("revise")}
           />
           {closed ? (
             <div className="note">
               <Icon icon={faLock} />
-              <span>
-                Bu talep kapandı. Yeni bir konu için yeni talep açabilirsiniz.
-              </span>
+              <span>Bu talep kapandı. Yeni bir konu için yeni talep açabilirsiniz.</span>
             </div>
           ) : (
             <Compose q={q} />
@@ -127,10 +104,7 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
               <dt>Atanan</dt>
               <dd>
                 {q.assignee_name ? (
-                  <span
-                    className="cellu"
-                    style={{ justifyContent: "flex-end" }}
-                  >
+                  <span className="cellu" style={{ justifyContent: "flex-end" }}>
                     <Av name={q.assignee_name} sm />
                     {q.assignee_name}
                   </span>
@@ -141,13 +115,7 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
               <dt>Tür</dt>
               <dd>{t(`req.type.${q.type}`)}</dd>
               <dt>Öncelik</dt>
-              <dd>
-                {q.priority === "urgent" ? (
-                  <span className="neg">{t("req.priority.urgent")}</span>
-                ) : (
-                  t("req.priority.normal")
-                )}
-              </dd>
+              <dd>{q.priority === "urgent" ? <span className="neg">{t("req.priority.urgent")}</span> : t("req.priority.normal")}</dd>
               <dt>Açılış</dt>
               <dd>{fd(q.created_at)}</dd>
             </dl>
@@ -166,25 +134,14 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
                   label="Atanan"
                   name="as"
                   value={q.assignee_id ?? ""}
-                  options={[
-                    { value: "", label: t("req.unassigned") },
-                    ...admins.map((a) => ({ value: a.id, label: a.name })),
-                  ]}
+                  options={[{ value: "", label: t("req.unassigned") }, ...admins.map((a) => ({ value: a.id, label: a.name }))]}
                   onChange={(v) =>
                     v !== (q.assignee_id ?? "") &&
-                    run(
-                      "assign",
-                      { assignee_id: v || null },
-                      v ? "Atandı ve görevlerine eklendi" : undefined,
-                    )
+                    run("assign", { assignee_id: v || null }, v ? "Atandı ve görevlerine eklendi" : undefined)
                   }
                 />
               )}
-              <Button
-                variant="pri"
-                disabled={q.status === "approval"}
-                onClick={() => setDialog("deliver")}
-              >
+              <Button variant="pri" disabled={q.status === "approval"} onClick={() => setDialog("deliver")}>
                 <Icon icon={faBoxOpen} />
                 Teslim et
               </Button>
@@ -192,45 +149,23 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
                 <Icon icon={faRightLeft} />
                 {q.target === "dev" ? "Ortağa devret" : "Yazılıma devret"}
               </Button>
-              <Button
-                variant="ghost"
-                className="danger"
-                disabled={act.pending}
-                onClick={() => run("cancel", {}, "Talep iptal edildi")}
-              >
+              <Button variant="ghost" className="danger" disabled={act.pending} onClick={() => run("cancel", {}, "Talep iptal edildi")}>
                 Talebi iptal et
               </Button>
             </div>
           )}
           {q.requester_side && !closed && !q.can_handle && (
             <div className="acts2">
-              <Button
-                variant="ghost"
-                className="danger"
-                disabled={act.pending}
-                onClick={() => run("cancel", {}, "Talep geri çekildi")}
-              >
+              <Button variant="ghost" className="danger" disabled={act.pending} onClick={() => run("cancel", {}, "Talep geri çekildi")}>
                 Talebi geri çek
               </Button>
             </div>
           )}
         </aside>
       </div>
-      <DeliverDialog
-        open={dialog === "deliver"}
-        q={q}
-        onClose={() => setDialog(null)}
-      />
-      <ReviseDialog
-        open={dialog === "revise"}
-        q={q}
-        onClose={() => setDialog(null)}
-      />
-      <TransferDialog
-        open={dialog === "transfer"}
-        q={q}
-        onClose={() => setDialog(null)}
-      />
+      <DeliverDialog open={dialog === "deliver"} q={q} onClose={() => setDialog(null)} />
+      <ReviseDialog open={dialog === "revise"} q={q} onClose={() => setDialog(null)} />
+      <TransferDialog open={dialog === "transfer"} q={q} onClose={() => setDialog(null)} />
     </>
   );
 }
@@ -245,8 +180,7 @@ function Compose({ q }: { q: RequestDetail }) {
   const fail = useErrorToast();
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim() && !files.length)
-      return toast(t("err.message_empty"), faCircleExclamation);
+    if (!text.trim() && !files.length) return toast(t("err.message_empty"), faCircleExclamation);
     try {
       await w.run(`/api/requests/${q.id}/messages`, {
         body: text.trim(),
@@ -260,26 +194,10 @@ function Compose({ q }: { q: RequestDetail }) {
   };
   return (
     <form className="compose" onSubmit={send}>
-      <textarea
-        aria-label="Mesaj"
-        placeholder="Bir yanıt yazın…"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
+      <textarea aria-label="Mesaj" placeholder="Bir yanıt yazın…" value={text} onChange={(e) => setText(e.target.value)} />
       <div className="cr">
-        <FilePicker
-          compact
-          clientId={q.client_id}
-          files={files}
-          onChange={setFiles}
-          onBusy={setUploading}
-        />
-        <Button
-          variant="pri"
-          size="sm"
-          type="submit"
-          disabled={w.pending || uploading}
-        >
+        <FilePicker compact clientId={q.client_id} files={files} onChange={setFiles} onBusy={setUploading} />
+        <Button variant="pri" size="sm" type="submit" disabled={w.pending || uploading}>
           <Icon icon={faPaperPlane} />
           Gönder
         </Button>
