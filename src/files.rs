@@ -131,10 +131,20 @@ fn ooxml_kind(bytes: &[u8]) -> Kind {
 }
 
 fn text_kind(bytes: &[u8], ext: &str) -> Result<Kind, FileError> {
-    let text = std::str::from_utf8(bytes).map_err(|_| FileError::NotAllowed)?;
-    if text.contains('\0') {
-        return Err(FileError::NotAllowed);
-    }
+    let utf16 = bytes.starts_with(b"\xff\xfe") || bytes.starts_with(b"\xfe\xff");
+    let text = match std::str::from_utf8(bytes) {
+        Ok(t) if !t.contains('\0') => t,
+        // Legacy encodings (cp1254 from Turkish Excel) or UTF-16 with a BOM: plain text and
+        // CSV only. They download as attachments under nosniff and a sandbox CSP.
+        Ok(_) if !utf16 => return Err(FileError::NotAllowed),
+        _ => {
+            return match ext {
+                "csv" => Ok(Kind::Csv),
+                "txt" => Ok(Kind::Txt),
+                _ => Err(FileError::NotAllowed),
+            };
+        }
+    };
     let mut rest = text.trim_start_matches('\u{feff}').trim_start();
     // Skip an XML prolog, comments and a doctype before the root element.
     loop {
@@ -178,6 +188,14 @@ pub fn store(data_dir: &Path, bytes: &[u8]) -> std::io::Result<String> {
     }
     std::fs::rename(&tmp, &path)?;
     Ok(sha)
+}
+
+/// Rewrites the blob if a purge removed it between `store` and the row insert.
+pub fn ensure_stored(data_dir: &Path, sha: &str, bytes: &[u8]) -> std::io::Result<()> {
+    if path_of(data_dir, sha).exists() {
+        return Ok(());
+    }
+    store(data_dir, bytes).map(|_| ())
 }
 
 /// Deletes staged uploads older than `older_than` and their blobs when no row shares them.

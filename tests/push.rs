@@ -54,7 +54,12 @@ async fn subscribe_then_drain_sends_minimal_payload() {
         subscribe(&t, &admin, "http://push.test/x").await,
         (422, json!({"error": "endpoint_invalid"}))
     );
-    assert_eq!(subscribe(&t, &admin, "https://push.test/a").await.0, 200);
+    assert_eq!(
+        subscribe(&t, &admin, "https://fcm.googleapis.com/fcm/send/a")
+            .await
+            .0,
+        200
+    );
     let (_, key, _) = req("GET", "/api/push/key")
         .cookie(&admin.0)
         .send(&t.router)
@@ -64,7 +69,7 @@ async fn subscribe_then_drain_sends_minimal_payload() {
     assert_eq!(drain(&t.state).await.unwrap(), 1);
     let sent = t.push.sent.lock().unwrap().clone();
     assert_eq!(sent.len(), 1);
-    assert_eq!(sent[0].0, "https://push.test/a");
+    assert_eq!(sent[0].0, "https://fcm.googleapis.com/fcm/send/a");
     let body: Value = serde_json::from_slice(&sent[0].1).unwrap();
     assert_eq!(
         body,
@@ -89,13 +94,13 @@ async fn gone_subscription_is_removed() {
     let admin = login_as(&t.state, Role::Admin, None).await;
     let client = login_as(&t.state, Role::Client, Some("A")).await;
     let lonely = login_as(&t.state, Role::Admin, None).await;
-    subscribe(&t, &admin, "https://push.test/gone").await;
-    subscribe(&t, &admin, "https://push.test/ok").await;
+    subscribe(&t, &admin, "https://fcm.googleapis.com/fcm/send/gone").await;
+    subscribe(&t, &admin, "https://fcm.googleapis.com/fcm/send/ok").await;
     t.push
         .gone
         .lock()
         .unwrap()
-        .push("https://push.test/gone".into());
+        .push("https://fcm.googleapis.com/fcm/send/gone".into());
     notify_admin(&t, &client.2).await;
     let _ = lonely;
     assert_eq!(
@@ -109,7 +114,7 @@ async fn gone_subscription_is_removed() {
             "SELECT group_concat(endpoint) FROM push_subscriptions"
         )
         .await,
-        "https://push.test/ok"
+        "https://fcm.googleapis.com/fcm/send/ok"
     );
     assert_eq!(t.push.sent.lock().unwrap().len(), 1);
     assert_eq!(
@@ -127,11 +132,11 @@ async fn unsubscribe_deletes_only_own_row() {
     let t = test_app();
     let a = login_as(&t.state, Role::Admin, None).await;
     let b = login_as(&t.state, Role::Admin, None).await;
-    subscribe(&t, &a, "https://push.test/a").await;
+    subscribe(&t, &a, "https://fcm.googleapis.com/fcm/send/a").await;
     let del = |who: &(String, String, String)| {
         req("DELETE", "/api/push/subscriptions")
             .auth(&who.0, &who.1)
-            .json(json!({"request_id": rid(), "endpoint": "https://push.test/a"}))
+            .json(json!({"request_id": rid(), "endpoint": "https://fcm.googleapis.com/fcm/send/a"}))
     };
     assert_eq!(del(&b).send(&t.router).await.0, 200);
     assert_eq!(
@@ -188,13 +193,13 @@ fn web_push_sender_builds_encrypted_request() {
     );
     let (p256dh, auth) = browser_keys();
     let sub = Subscription {
-        endpoint: "https://push.test/abc".into(),
+        endpoint: "https://fcm.googleapis.com/fcm/send/abc".into(),
         p256dh,
         auth,
     };
     let plain = br#"{"n":1000,"k":"created","u":"/requests/x"}"#;
     let r = sender.build(&sub, plain).unwrap();
-    assert_eq!(r.uri(), "https://push.test/abc");
+    assert_eq!(r.uri(), "https://fcm.googleapis.com/fcm/send/abc");
     assert_eq!(r.headers()["content-encoding"], "aes128gcm");
     assert_eq!(r.headers()["ttl"], "86400");
     assert!(
@@ -204,4 +209,47 @@ fn web_push_sender_builds_encrypted_request() {
             .starts_with("vapid t=")
     );
     assert_ne!(r.body().as_slice(), plain.as_slice());
+}
+
+#[tokio::test]
+async fn subscription_endpoint_must_be_a_push_service_and_is_capped() {
+    let t = test_app();
+    let a = login_as(&t.state, Role::Admin, None).await;
+    let bad = json!({"error": "endpoint_invalid"});
+    for e in [
+        "https://attacker.example/x",
+        "https://127.0.0.1/x",
+        "https://fcm.googleapis.com.evil.test/x",
+        "https://user@fcm.googleapis.com/x",
+    ] {
+        assert_eq!(subscribe(&t, &a, e).await, (422, bad.clone()), "{e}");
+    }
+    for e in [
+        "https://web.push.apple.com/x",
+        "https://updates.push.services.mozilla.com/wpush/v2/x",
+        "https://wns2-db5p.notify.windows.com/w/?token=x",
+    ] {
+        assert_eq!(subscribe(&t, &a, e).await.0, 200, "{e}");
+    }
+    for i in 0..12 {
+        assert_eq!(
+            subscribe(&t, &a, &format!("https://fcm.googleapis.com/fcm/send/n{i}"))
+                .await
+                .0,
+            200
+        );
+    }
+    assert_eq!(
+        scalar(&t.state, "SELECT COUNT(*) FROM push_subscriptions").await,
+        10,
+        "oldest dropped"
+    );
+    assert_eq!(
+        scalar(
+            &t.state,
+            "SELECT COUNT(*) FROM push_subscriptions WHERE endpoint LIKE '%/n11'"
+        )
+        .await,
+        1
+    );
 }

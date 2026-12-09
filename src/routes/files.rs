@@ -16,7 +16,7 @@ use crate::auth::{Actor, Writer};
 use crate::db::DbError;
 use crate::domain::visibility::{clients_where, files_where, scope};
 use crate::error::ApiError;
-use crate::files::{FileError, MAX_FILE, path_of, sniff, store};
+use crate::files::{FileError, MAX_FILE, ensure_stored, path_of, sniff, store};
 use crate::idempotency;
 
 pub fn routes() -> Router<AppState> {
@@ -106,6 +106,8 @@ async fn upload(
 
     let dir = state.config.data_dir.clone();
     let size = bytes.len() as i64;
+    let bytes = std::sync::Arc::new(bytes);
+    let kept = bytes.clone();
     let sha = tokio::task::spawn_blocking(move || store(&dir, &bytes))
         .await
         .map_err(|_| ApiError::Internal)?
@@ -113,10 +115,17 @@ async fn upload(
             tracing::error!(error = %e, "file store failed");
             ApiError::Internal
         })?;
+    let dir = state.config.data_dir.clone();
     let out = state
         .db
         .write(move |tx| {
             idempotency::run(tx, &actor.user_id, rid, |tx| {
+                // The purge job holds the writer while it deletes blobs; inside this transaction
+                // no purge can run, so re-check that the blob still exists.
+                ensure_stored(&dir, &sha, &kept).map_err(|e| {
+                    tracing::error!(error = %e, "file store failed");
+                    ApiError::Internal
+                })?;
                 let id = Uuid::new_v4().to_string();
                 tx.execute(
                     "INSERT INTO files(id, sha256, name, mime, size, client_id, uploaded_by, staged_by)

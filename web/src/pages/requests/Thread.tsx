@@ -5,7 +5,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { FileChips } from "../../ui/FileChips";
 import { Icon } from "../../ui/Icon";
-import { Av, daysBetween, fd } from "../common";
+import { Av, daysBetween, fd, todayIso } from "../common";
 
 /** A system event in Turkish (demo `sysMsg` texts). */
 export function eventText(e: SysEvent | null): string {
@@ -93,7 +93,8 @@ function Item({
     );
   }
   if (m.kind === "delivery") {
-    const days = q.approval_deadline ? daysBetween(m.created_at.slice(0, 10), q.approval_deadline) : null;
+    // Days left from today, so the line never promises more time than remains.
+    const days = q.approval_deadline ? Math.max(0, daysBetween(todayIso(), q.approval_deadline)) : null;
     return (
       <div className="dlv">
         <div className="dt">
@@ -127,10 +128,11 @@ function Item({
                 </Button>
               </div>
               {days != null && (
-                <p
-                  className="small muted"
-                  style={{ margin: "10px 0 0" }}
-                >{`${days} gün içinde yanıt verilmezse talep kendiliğinden tamamlanır.`}</p>
+                <p className="small muted" style={{ margin: "10px 0 0" }}>
+                  {days > 0
+                    ? `${days} gün içinde yanıt verilmezse talep kendiliğinden tamamlanır.`
+                    : "Yanıt verilmezse talep bugün kendiliğinden tamamlanır."}
+                </p>
               )}
             </>
           )

@@ -79,6 +79,16 @@ fn sniff_reads_content_not_names() {
         .unwrap(),
         Kind::Svg
     );
+    // Excel on Turkish Windows saves CSV in cp1254; Notepad may save UTF-16 with a BOM.
+    assert_eq!(
+        sniff("liste.csv", b"Ad;\xdeehir\nAy\xfee;\xddzmir\n").unwrap(),
+        Kind::Csv
+    );
+    assert_eq!(sniff("not.txt", b"\xff\xfeM\0e\0r\0").unwrap(), Kind::Txt);
+    assert!(
+        sniff("a.svg", b"<svg \xfe/>").is_err(),
+        "only csv and txt may be non-UTF-8"
+    );
     assert!(sniff("a.pdf", PNG).is_err());
     assert!(sniff("a.txt", b"bin\0ary").is_err());
 }
@@ -271,4 +281,14 @@ async fn stale_staged_files_are_purged() {
         "the shared PNG blob stays, the lone text blob goes"
     );
     let _ = DbError::Task(String::new());
+}
+
+#[test]
+fn ensure_stored_rewrites_a_blob_removed_by_a_purge() {
+    let dir = tempfile::tempdir().unwrap();
+    let sha = roisey_else::files::store(dir.path(), PNG).unwrap();
+    let path = roisey_else::files::path_of(dir.path(), &sha);
+    std::fs::remove_file(&path).unwrap();
+    roisey_else::files::ensure_stored(dir.path(), &sha, PNG).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), PNG);
 }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { meAs, mockApi, renderAt } from "../../test-utils";
 import { RequestPage } from "./RequestPage";
+import { todayIso } from "../common";
 import type { RequestDetail, RequestItem } from "../../api/requests";
 import type { Role } from "../../api/client";
 
@@ -107,14 +108,27 @@ describe("RequestPage", () => {
   });
 
   it("shows approve and revise to the requester side only", async () => {
-    open("client", delivered({ requester_side: true }));
+    open("client", delivered({ requester_side: true, approval_deadline: "2020-01-01" }));
     expect(await screen.findByRole("button", { name: "Onayla" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Revizyon iste" })).toBeInTheDocument();
-    expect(screen.getByText("10 gün içinde yanıt verilmezse talep kendiliğinden tamamlanır.")).toBeInTheDocument();
+    expect(screen.getByText("Yanıt verilmezse talep bugün kendiliğinden tamamlanır.")).toBeInTheDocument();
     cleanup();
     open("admin", delivered({ can_handle: true }));
     expect(await screen.findByText("Düzeltildi.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Onayla" })).toBeNull();
+  });
+
+  it("counts the days left until auto-approval from today", async () => {
+    const inDays = (n: number) =>
+      todayIso()
+        .slice(0, 10)
+        .replace(/^.*$/, (d) => {
+          const x = new Date(`${d}T12:00:00`);
+          x.setDate(x.getDate() + n);
+          return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+        });
+    open("client", delivered({ requester_side: true, approval_deadline: inDays(3) }));
+    expect(await screen.findByText("3 gün içinde yanıt verilmezse talep kendiliğinden tamamlanır.")).toBeInTheDocument();
   });
 
   it("approve posts and revise needs a reason", async () => {

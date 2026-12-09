@@ -114,7 +114,8 @@ pub struct WebPushSender {
 impl WebPushSender {
     pub fn new(vapid: Vapid, subject: &str) -> Self {
         let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(5))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("http client");
         Self {
