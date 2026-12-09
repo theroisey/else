@@ -157,3 +157,32 @@ fn fold_meets_turkish_spellings() {
     assert_eq!(fold("Işık"), "isik");
     assert_eq!(fold("ÇAĞRI Ödül"), "cagri odul");
 }
+
+#[tokio::test]
+async fn search_keeps_room_for_requests_and_numbers_first() {
+    let c = ctx().await;
+    for i in 0..12 {
+        insert_client(&c.t.state, &format!("K{i}"), &format!("Kozmetik Ek {i:02}")).await;
+    }
+    let r = search(&c.t, &c.admin, "kozmetik").await;
+    assert_eq!(r.len(), 8);
+    assert!(r.iter().any(|(k, _)| k == "request"), "{r:?}");
+    assert!(r.iter().any(|(k, _)| k == "task"), "{r:?}");
+    for i in 0..9 {
+        insert_client(&c.t.state, &format!("N{i}"), &format!("Firma 1000-{i}")).await;
+    }
+    let r = search(&c.t, &c.admin, "1000").await;
+    assert_eq!(
+        r[0],
+        ("request".to_string(), "Kozmetik sepet hatası".to_string()),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn fold_handles_circumflex_and_decomposed_text() {
+    use roisey_else::routes::search::fold;
+    assert_eq!(fold("Kâğıt"), "kagit");
+    assert_eq!(fold("Îmâr Ûmit"), "imar umit");
+    assert_eq!(fold("Is\u{327}ık"), fold("Işık"));
+}

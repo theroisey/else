@@ -22,14 +22,20 @@ pub fn routes() -> Router<AppState> {
 }
 
 /// Case- and dot-insensitive form: Turkish `İ`/`I` lower to `i`/`ı`, then `ı` folds to `i`,
-/// so "KOZMETİK", "kozmetik" and "Işık"/"isik" meet.
+/// so "KOZMETİK", "kozmetik" and "Işık"/"isik" meet. Circumflex vowels and combining marks
+/// fold too, so "kagit" finds "Kâğıt" and pasted decomposed text still matches.
 pub fn fold(s: &str) -> String {
     s.chars()
         .flat_map(|c| match c {
             'İ' | 'I' | 'ı' => vec!['i'],
             _ => c.to_lowercase().collect(),
         })
+        // A decomposed letter (s + U+0327) loses its mark and meets the folded precomposed one.
+        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
         .map(|c| match c {
+            'â' => 'a',
+            'î' => 'i',
+            'û' => 'u',
             'ş' => 's',
             'ğ' => 'g',
             'ç' => 'c',
@@ -37,6 +43,30 @@ pub fn fold(s: &str) -> String {
             'ü' => 'u',
             other => other,
         })
+        .collect()
+}
+
+/// Up to `room` hits, shared round-robin so every kind with hits gets a place; the result keeps
+/// the kinds in order (clients, then requests, then tasks).
+fn share(room: usize, groups: [&mut Vec<Value>; 3]) -> Vec<Value> {
+    let mut take = [0usize; 3];
+    let mut left = room;
+    while left > 0 {
+        let before = left;
+        for (i, g) in groups.iter().enumerate() {
+            if left > 0 && take[i] < g.len() {
+                take[i] += 1;
+                left -= 1;
+            }
+        }
+        if left == before {
+            break;
+        }
+    }
+    groups
+        .into_iter()
+        .zip(take)
+        .flat_map(|(g, n)| g.drain(..n).collect::<Vec<_>>())
         .collect()
 }
 
@@ -63,7 +93,7 @@ async fn search(
         .db
         .read(move |c| {
             let p = named_params! {":scope": sc.param()};
-            let mut out: Vec<Value> = Vec::new();
+            let (mut exact, mut clients, mut requests, mut tasks) = (vec![], vec![], vec![], vec![]);
             if !sc.is_client() {
                 let mut st = c.prepare(&format!(
                     "SELECT c.id, c.name FROM clients c WHERE {} ORDER BY c.name COLLATE NOCASE, c.id",
@@ -73,7 +103,7 @@ async fn search(
                 for row in rows {
                     let (id, name) = row?;
                     if fold(&name).contains(&needle) {
-                        out.push(json!({"kind": "client", "id": id, "title": name, "sub": "Müşteri"}));
+                        clients.push(json!({"kind": "client", "id": id, "title": name, "sub": "Müşteri"}));
                     }
                 }
             }
@@ -95,9 +125,12 @@ async fn search(
             for row in rows {
                 let (id, n, title, client, status) = row?;
                 let hay = fold(&format!("#{n} {title} {client}"));
-                if number == Some(n) || hay.contains(&needle) {
-                    out.push(json!({"kind": "request", "id": id, "title": title,
-                                    "sub": format!("#{n} · {client} · {status}")}));
+                let hit = json!({"kind": "request", "id": id, "title": title,
+                                 "sub": format!("#{n} · {client} · {status}")});
+                if number == Some(n) {
+                    exact.push(hit);
+                } else if hay.contains(&needle) {
+                    requests.push(hit);
                 }
             }
             if !sc.is_client() {
@@ -112,12 +145,14 @@ async fn search(
                 for row in rows {
                     let (id, title, who) = row?;
                     if fold(&format!("{title} {who}")).contains(&needle) {
-                        out.push(json!({"kind": "task", "id": id, "title": title, "sub": who}));
+                        tasks.push(json!({"kind": "task", "id": id, "title": title, "sub": who}));
                     }
                 }
             }
-            out.truncate(MAX_RESULTS);
-            Ok::<_, DbError>(Value::Array(out))
+            exact.truncate(MAX_RESULTS);
+            let room = MAX_RESULTS - exact.len();
+            exact.extend(share(room, [&mut clients, &mut requests, &mut tasks]));
+            Ok::<_, DbError>(Value::Array(exact))
         })
         .await?;
     Ok(Json(out))

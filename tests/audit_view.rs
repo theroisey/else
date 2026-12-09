@@ -103,3 +103,37 @@ async fn audit_is_admin_only() {
     assert_eq!(get(&t, &partner, "/api/audit").await.0, 404);
     assert_eq!(get(&t, &client, "/api/audit").await.0, 404);
 }
+
+#[tokio::test]
+async fn audit_client_filter_finds_payments_and_refunds() {
+    let t = test_app();
+    insert_client(&t.state, "A", "Alfa").await;
+    insert_client(&t.state, "B", "Beta").await;
+    let admin = login_as(&t.state, Role::Admin, None).await;
+    let ch = insert_charge(&t.state, "B", 10000, "EUR", "2026-12-01", None).await;
+    let (s, b, _) = req("POST", &format!("/api/charges/{ch}/payments"))
+        .auth(&admin.0, &admin.1)
+        .json(json!({"request_id": rid(), "paid_on": "2026-12-01", "amount": 4000}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200, "{b}");
+    let pid = b["entries"][0]["id"].as_str().unwrap().to_owned();
+    let (s, _, _) = req("POST", &format!("/api/payments/{pid}/refunds"))
+        .auth(&admin.0, &admin.1)
+        .json(
+            json!({"request_id": rid(), "refunded_on": "2026-12-02", "amount": 500, "reason": "x"}),
+        )
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200);
+    let (_, b) = get(&t, &admin, "/api/audit?client_id=B").await;
+    let actions: Vec<_> = b["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["action"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(actions, ["refund.created", "payment.created"]);
+    let (_, b) = get(&t, &admin, "/api/audit?client_id=A").await;
+    assert_eq!(b["items"].as_array().unwrap().len(), 0);
+}

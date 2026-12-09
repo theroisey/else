@@ -474,25 +474,30 @@ async fn client_payments(
     if matches!(scope, Scope::Partner(_)) {
         return Err(ApiError::NotFound);
     }
+    // Decided by the scope's kind, never by an empty id: a client always gets its own filter.
+    let only = match scope {
+        Scope::All => ":scope = :scope",
+        _ => "ch.client_id = :scope",
+    };
     let year = q.year.map(|y| format!("{y:04}"));
     let month = q.month.filter(|m| m.len() == 7);
     let rows = state
         .db
         .read(move |c| {
-            let mut st = c.prepare(
+            let mut st = c.prepare(&format!(
                 "SELECT kind, date, amount, currency, description, charge_id FROM (
                    SELECT 'payment' AS kind, p.paid_on AS date, p.amount, ch.currency, ch.description,
                           ch.id AS charge_id, p.created_at AS at
                    FROM payments p JOIN charges ch ON ch.id = p.charge_id
-                   WHERE (:scope = '' OR ch.client_id = :scope)
+                   WHERE {only}
                    UNION ALL
                    SELECT 'refund', r.refunded_on, r.amount, ch.currency, ch.description, ch.id, r.created_at
                    FROM refunds r JOIN payments p ON p.id = r.payment_id
-                   JOIN charges ch ON ch.id = p.charge_id WHERE (:scope = '' OR ch.client_id = :scope))
+                   JOIN charges ch ON ch.id = p.charge_id WHERE {only})
                  WHERE (:year IS NULL OR substr(date, 1, 4) = :year)
                    AND (:month IS NULL OR substr(date, 1, 7) = :month)
-                 ORDER BY date DESC, at DESC",
-            )?;
+                 ORDER BY date DESC, at DESC"
+            ))?;
             let rows = st
                 .query_map(named_params! {":scope": scope.param(), ":year": year, ":month": month}, |r| {
                     Ok(json!({

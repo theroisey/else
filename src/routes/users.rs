@@ -94,6 +94,22 @@ struct InviteBody {
     client_id: Option<String>,
 }
 
+/// A person's name: trimmed, 1–100 characters, no control characters. Every path that
+/// stores a name (invite, admin rename, own profile) uses this.
+pub(crate) fn clean_name(raw: &str) -> Result<String, ApiError> {
+    let name = raw.trim();
+    if name.is_empty() {
+        return Err(ApiError::Invalid("name_required"));
+    }
+    if name.chars().count() > 100 {
+        return Err(ApiError::Invalid("name_too_long"));
+    }
+    if name.chars().any(char::is_control) {
+        return Err(ApiError::Invalid("name_invalid"));
+    }
+    Ok(name.to_owned())
+}
+
 fn valid_email(e: &str) -> bool {
     let Some((local, domain)) = e.split_once('@') else {
         return false;
@@ -114,11 +130,8 @@ async fn invite(
 ) -> Result<Json<Value>, ApiError> {
     require_admin(w.actor())?;
     let actor = w.actor().clone();
-    let name = body.name.trim().to_owned();
+    let name = clean_name(&body.name)?;
     let email = normalize(&body.email);
-    if name.is_empty() {
-        return Err(ApiError::Invalid("name_required"));
-    }
     if !valid_email(&email) {
         return Err(ApiError::Invalid("email_invalid"));
     }
@@ -195,10 +208,7 @@ async fn update(
 ) -> Result<Json<Value>, ApiError> {
     require_admin(w.actor())?;
     let actor = w.actor().clone();
-    let name = match body.name.map(|n| n.trim().to_owned()) {
-        Some(n) if n.is_empty() => return Err(ApiError::Invalid("name_required")),
-        other => other,
-    };
+    let name = body.name.as_deref().map(clean_name).transpose()?;
     if body.status == Some(StatusIn::Disabled) && id == actor.user_id {
         return Err(ApiError::Invalid("cannot_disable_self"));
     }
