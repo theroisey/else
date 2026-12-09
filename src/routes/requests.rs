@@ -770,3 +770,42 @@ fn upsert_task(
     }
     Ok(())
 }
+
+/// Approves every delivery left unanswered for `auto_approve_days` days. Returns the count.
+pub fn auto_approve(
+    tx: &Transaction,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<usize, ApiError> {
+    let days = auto_approve_days(tx)?;
+    let cutoff = (now - chrono::Duration::days(days))
+        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+        .to_string();
+    let due: Vec<String> = {
+        let mut st = tx
+            .prepare(
+                "SELECT r.id FROM requests r
+                 WHERE r.status = 'approval'
+                   AND (SELECT MAX(i.created_at) FROM request_items i
+                        WHERE i.request_id = r.id AND i.kind = 'delivery') <= ?1",
+            )
+            .map_err(DbError::from)?;
+        st.query_map([&cutoff], |r| r.get(0))
+            .map_err(DbError::from)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(DbError::from)?
+    };
+    for id in &due {
+        latest_delivery(tx, id, "approved")?;
+        set_status(tx, id, Status::Done)?;
+        tx.execute(
+            "UPDATE tasks SET done_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             WHERE request_id = ?1 AND done_at IS NULL",
+            [id],
+        )
+        .map_err(DbError::from)?;
+        system_line(tx, id, json!({"e": "auto_approved"}))?;
+        audit::record_system(tx, "request.auto_approved", "request", id)?;
+        notify(tx, Event::Approved, id, "")?;
+    }
+    Ok(due.len())
+}

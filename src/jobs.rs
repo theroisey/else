@@ -6,7 +6,7 @@ use crate::app::AppState;
 use crate::domain::{charges, clock};
 use crate::files;
 
-/// Generates due charges and purges stale uploads at startup and then every hour.
+/// Generates due charges, purges stale uploads and auto-approves deliveries at startup and then every hour.
 pub fn spawn(state: AppState) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(3600));
@@ -28,6 +28,16 @@ pub fn spawn(state: AppState) {
                 Ok(0) => {}
                 Ok(n) => tracing::info!(files = n, "purged stale uploads"),
                 Err(e) => tracing::error!(error = %e, "upload purge failed"),
+            }
+            let now = chrono::Utc::now();
+            match state
+                .db
+                .write(move |tx| crate::routes::requests::auto_approve(tx, now))
+                .await
+            {
+                Ok(0) => {}
+                Ok(n) => tracing::info!(requests = n, "auto-approved deliveries"),
+                Err(e) => tracing::error!(error = ?e, "auto-approval failed"),
             }
         }
     });

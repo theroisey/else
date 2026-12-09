@@ -9,4 +9,5 @@ pub mod notifications;
 pub mod partners;
 pub mod requests;
 pub mod services;
+pub mod settings;
 pub mod users;
