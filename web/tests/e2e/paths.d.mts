@@ -13,3 +13,4 @@ export declare function workPartnerEmail(project: string): string;
 export declare function surfAdminEmail(project: string): string;
 export declare function surfPartnerEmail(project: string): string;
 export declare function surfClientEmail(project: string): string;
+export declare function visAdminEmail(project: string): string;
