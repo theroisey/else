@@ -10,3 +10,6 @@ export declare function reqPartnerEmail(project: string): string;
 export declare function reqClientEmail(project: string): string;
 export declare function workAdminEmail(project: string): string;
 export declare function workPartnerEmail(project: string): string;
+export declare function surfAdminEmail(project: string): string;
+export declare function surfPartnerEmail(project: string): string;
+export declare function surfClientEmail(project: string): string;

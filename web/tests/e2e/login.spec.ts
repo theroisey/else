@@ -67,7 +67,7 @@ test("admin signs in with an email code, sees the shell and switches theme", asy
     await expect(page.locator(".side").getByRole("button", { name: "Bugün" })).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".side .bname")).toHaveText("ELSE");
   }
-  await expect(page.getByRole("heading", { level: 1, name: "Bugün" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Günaydın, Ayşe" })).toBeVisible();
   await settle(page);
   for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
