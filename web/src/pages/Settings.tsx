@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { api, setCsrf, type Locale, type Me, type Theme } from "../api/client";
+import type { Key } from "../i18n";
 import { ProfileCard } from "./settings/ProfileCard";
 import { t } from "../i18n";
 import { applyTheme } from "../theme";
@@ -14,12 +15,12 @@ import { Button } from "../ui/Button";
 import { SelectField, TextField } from "../ui/Form";
 import { roleOf, useErrorToast } from "./common";
 
-const LOCALES: [Locale, string][] = [
-  ["tr", "Türkçe"],
-  ["en", "English"],
-  ["ro", "Română"],
-  ["de", "Deutsch"],
-  ["fr", "Français"],
+const LOCALES: [Locale, Key][] = [
+  ["tr", "lang.tr"],
+  ["en", "lang.en"],
+  ["ro", "lang.ro"],
+  ["de", "lang.de"],
+  ["fr", "lang.fr"],
 ];
 
 /** Settings: profile, appearance and language, notifications, the admin's request settings and sign-out. */
@@ -73,7 +74,7 @@ export function Settings({ me }: { me: Me }) {
     <>
       <header className="ph">
         <div>
-          <h1>Ayarlar</h1>
+          <h1>{t("nav.settings")}</h1>
         </div>
       </header>
       <div className="grid2c">
@@ -105,12 +106,11 @@ export function Settings({ me }: { me: Me }) {
             </div>
             {readOnly ? null : (
               <SelectField
-                label="Dil"
+                label={t("settings.language")}
                 name="locale"
                 value={locale}
                 onChange={(v) => setLocale(v as Locale)}
-                options={LOCALES.map(([value, label]) => ({ value, label }))}
-                hint="Çeviriler hazırlanıyor."
+                options={LOCALES.map(([value, label]) => ({ value, label: t(label) }))}
               />
             )}
           </div>
@@ -148,17 +148,17 @@ function Notifications({ readOnly }: { readOnly: boolean }) {
     setBusy(true);
     try {
       if (next) {
-        if (!pushSupported()) return toast("Bu tarayıcı bildirim desteklemiyor", faCircleInfo);
+        if (!pushSupported()) return toast(t("settings.pushUnsupported"), faCircleInfo);
         if (await enablePush()) {
           setOn(true);
-          toast("Bu cihazda bildirimler açıldı");
+          toast(t("settings.pushOn"));
         } else {
-          toast("Bildirim izni verilmedi", faCircleInfo);
+          toast(t("settings.pushDenied"), faCircleInfo);
         }
       } else {
         await disablePush();
         setOn(false);
-        toast("Bildirimler kapatıldı");
+        toast(t("settings.pushOff"));
       }
     } catch {
       toast(t("settings.saveFailed"), faTriangleExclamation);
@@ -169,19 +169,19 @@ function Notifications({ readOnly }: { readOnly: boolean }) {
   return (
     <section className="card">
       <header className="ch">
-        <h2>Bildirimler</h2>
+        <h2>{t("shell.notifications")}</h2>
       </header>
       <div className="cb flush">
         <ul className="rows">
           <li>
             <div>
-              <div className="t">Telefona bildirim</div>
-              <div className="d">Yeni talep, mesaj ve teslimlerde bu cihaza bildirim gelir.</div>
+              <div className="t">{t("settings.push")}</div>
+              <div className="d">{t("settings.pushHint")}</div>
             </div>
             <input
               type="checkbox"
               className="switch"
-              aria-label="Telefona bildirim"
+              aria-label={t("settings.push")}
               checked={on}
               disabled={busy || readOnly}
               onChange={(e) => void toggle(e.target.checked)}
@@ -189,10 +189,10 @@ function Notifications({ readOnly }: { readOnly: boolean }) {
           </li>
           <li>
             <div>
-              <div className="t">E-posta</div>
-              <div className="d">Yalnızca giriş kodu gönderilir. Başka e-posta gitmez.</div>
+              <div className="t">{t("login.email")}</div>
+              <div className="d">{t("settings.emailHint")}</div>
             </div>
-            <Badge>Sabit</Badge>
+            <Badge>{t("settings.fixed")}</Badge>
           </li>
         </ul>
       </div>
@@ -217,7 +217,7 @@ function RequestSettings() {
     try {
       await w.run("/api/settings", { auto_approve_days: n });
       setDays(null);
-      toast("Kaydedildi");
+      toast(t("common.saved"));
     } catch (e) {
       fail(e);
     }
@@ -225,19 +225,19 @@ function RequestSettings() {
   return (
     <section className="card">
       <header className="ch">
-        <h2>Talepler</h2>
+        <h2>{t("nav.requests")}</h2>
       </header>
       <div className="cb">
         <TextField
-          label="Otomatik onay süresi (gün)"
+          label={t("settings.autoApprove")}
           inputMode="numeric"
           value={value}
           onChange={setDays}
-          hint="Teslimden sonra bu süre içinde yanıt gelmezse talep kendiliğinden tamamlanır."
+          hint={t("settings.autoApproveHint")}
         />
         <div style={{ marginTop: 14 }}>
           <Button disabled={w.pending || !data} onClick={save}>
-            Kaydet
+            {t("common.save")}
           </Button>
         </div>
       </div>

@@ -14,8 +14,8 @@ const ICON = { client: faBuilding, request: faInbox, task: faListCheck };
 const path = (h: Hit) => (h.kind === "client" ? `/clients/${h.id}` : h.kind === "request" ? `/requests/${h.id}` : "/tasks");
 /** The server sends the request status as a code; the label is the UI's. */
 const subText = (h: Hit) => {
-  if (h.kind === "client") return "Müşteri";
-  if (h.kind === "task") return `Görev · ${h.sub}`;
+  if (h.kind === "client") return t("role.client");
+  if (h.kind === "task") return `${t("search.task")} · ${h.sub}`;
   const parts = h.sub.split(" · ");
   const status = parts.pop() ?? "";
   return [...parts, t(`req.status.${status as ReqStatus}`)].join(" · ");
@@ -54,7 +54,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
     nav(path(h));
   };
   return (
-    <Dialog open={open} title="Ara" onClose={onClose}>
+    <Dialog open={open} title={t("shell.searchLabel")} onClose={onClose}>
       <label className="sinput">
         <Icon icon={faMagnifyingGlass} />
         <input
@@ -66,14 +66,14 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               go(hits[0]);
             }
           }}
-          placeholder="Unvan, talep numarası ya da görev"
+          placeholder={t("search.placeholder")}
           autoComplete="off"
-          aria-label="Ara"
+          aria-label={t("shell.searchLabel")}
           autoFocus
         />
       </label>
       <div className="sres">
-        {hits && !hits.length && <Empty icon={faMagnifyingGlass}>Sonuç yok.</Empty>}
+        {hits && !hits.length && <Empty icon={faMagnifyingGlass}>{t("search.none")}</Empty>}
         {hits?.map((h) => (
           <button key={`${h.kind}${h.id}`} type="button" onClick={() => go(h)}>
             <span className="ico">

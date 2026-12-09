@@ -14,51 +14,53 @@ import {
   faWallet,
 } from "@fortawesome/free-solid-svg-icons";
 import type { Role } from "../api/client";
+import { t, type Key } from "../i18n";
 
 export type NavItem = { page: string; label: string; icon: IconDefinition };
 export type NavEntry = { heading: string } | NavItem;
 
-const h = (heading: string): NavEntry => ({ heading });
-const i = (page: string, label: string, icon: IconDefinition): NavEntry => ({ page, label, icon });
+const h = (heading: Key): NavEntry => ({ heading: t(heading) });
+const i = (page: string, label: Key, icon: IconDefinition): NavEntry => ({ page, label: t(label), icon });
 
-/** Exactly the approved demo's NAV per role. */
-export const NAV: Record<Role, NavEntry[]> = {
+/** Exactly the approved demo's NAV per role, in the active locale (built on each call). */
+const build = (): Record<Role, NavEntry[]> => ({
   admin: [
-    h("Günlük"),
-    i("today", "Bugün", faHouse),
-    i("requests", "Talepler", faInbox),
-    i("tasks", "Görevler", faListCheck),
-    i("clients", "Müşteriler", faBuilding),
-    h("Hesaplar"),
-    i("charges", "Borç ve ödemeler", faReceipt),
-    i("services", "Hizmetler", faLayerGroup),
-    i("partners", "Ortaklar", faHandshake),
-    i("expenses", "Giderler", faWallet),
-    h("Yönetim"),
-    i("users", "Kullanıcılar", faUsers),
-    i("audit", "Değişiklik geçmişi", faClockRotateLeft),
-    i("settings", "Ayarlar", faSliders),
+    h("nav.daily"),
+    i("today", "nav.today", faHouse),
+    i("requests", "nav.requests", faInbox),
+    i("tasks", "nav.tasks", faListCheck),
+    i("clients", "nav.clients", faBuilding),
+    h("nav.accounts"),
+    i("charges", "nav.charges", faReceipt),
+    i("services", "nav.services", faLayerGroup),
+    i("partners", "nav.partners", faHandshake),
+    i("expenses", "nav.expenses", faWallet),
+    h("nav.admin"),
+    i("users", "nav.users", faUsers),
+    i("audit", "nav.audit", faClockRotateLeft),
+    i("settings", "nav.settings", faSliders),
   ],
   partner: [
-    h("Günlük"),
-    i("today", "Bugün", faHouse),
-    i("requests", "Talepler", faInbox),
-    i("tasks", "Görevler", faListCheck),
-    h("Hesap"),
-    i("clients", "Müşterilerim", faBuilding),
-    i("account", "Kazançlarım", faHandshake),
-    i("settings", "Ayarlar", faSliders),
+    h("nav.daily"),
+    i("today", "nav.today", faHouse),
+    i("requests", "nav.requests", faInbox),
+    i("tasks", "nav.tasks", faListCheck),
+    h("nav.account"),
+    i("clients", "nav.myClients", faBuilding),
+    i("account", "nav.earnings", faHandshake),
+    i("settings", "nav.settings", faSliders),
   ],
   client: [
-    h("Hesabım"),
-    i("today", "Özet", faHouse),
-    i("charges", "Ödemeler", faReceipt),
-    i("services", "Hizmetlerim", faLayerGroup),
-    h("İletişim"),
-    i("requests", "Talepler", faInbox),
-    i("files", "Dosyalar", faFolder),
-    i("settings", "Ayarlar", faSliders),
+    h("nav.myAccount"),
+    i("today", "nav.summary", faHouse),
+    i("charges", "nav.payments", faReceipt),
+    i("services", "nav.myServices", faLayerGroup),
+    h("nav.contact"),
+    i("requests", "nav.requests", faInbox),
+    i("files", "nav.files", faFolder),
+    i("settings", "nav.settings", faSliders),
   ],
-};
+});
 
-export const items = (role: Role) => NAV[role].filter((e): e is NavItem => "page" in e);
+export const navFor = (role: Role) => build()[role];
+export const items = (role: Role) => navFor(role).filter((e): e is NavItem => "page" in e);

@@ -4,9 +4,8 @@ import { api, type Me } from "../../api/client";
 import { Button } from "../../ui/Button";
 import { TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
+import { t } from "../../i18n";
 import { Av, useErrorToast } from "../common";
-
-const ROLE = { admin: "Yönetici", partner: "Ortak", client: "Müşteri" } as const;
 
 /** Demo `P.settings` Profil card: the name can change; the e-mail is where login codes go. */
 export function ProfileCard({ me }: { me: Me }) {
@@ -21,7 +20,7 @@ export function ProfileCard({ me }: { me: Me }) {
     setPending(true);
     try {
       qc.setQueryData(["me"], await api<Me>("PATCH", "/api/me", { name: name.trim() }));
-      toast("Kaydedildi");
+      toast(t("common.saved"));
     } catch (e) {
       fail(e);
     } finally {
@@ -31,22 +30,28 @@ export function ProfileCard({ me }: { me: Me }) {
   return (
     <section className="card">
       <header className="ch">
-        <h2>Profil</h2>
+        <h2>{t("settings.profile")}</h2>
       </header>
       <div className="cb stackv" style={{ gap: 14 }}>
         <div className="cellu">
           <Av name={who.name} role={who.role} />
           <div>
             <b>{who.name}</b>
-            <div className="small muted">{ROLE[who.role]}</div>
+            <div className="small muted">{t(`role.${who.role}`)}</div>
           </div>
         </div>
-        <TextField label="Ad soyad" value={name} onChange={setName} disabled={readOnly} maxLength={100} />
-        <TextField label="E-posta" value={readOnly ? "" : me.email} onChange={() => {}} disabled hint="Giriş kodu bu adrese gelir." />
+        <TextField label={t("common.fullName")} value={name} onChange={setName} disabled={readOnly} maxLength={100} />
+        <TextField
+          label={t("login.email")}
+          value={readOnly ? "" : me.email}
+          onChange={() => {}}
+          disabled
+          hint={t("settings.emailCodeHint")}
+        />
         {!readOnly && (
           <div>
             <Button disabled={pending || !name.trim() || name.trim() === me.name} onClick={save}>
-              Kaydet
+              {t("common.save")}
             </Button>
           </div>
         )}

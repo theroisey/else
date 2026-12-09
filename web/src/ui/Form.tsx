@@ -1,5 +1,7 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { Select, type SelectOption } from "./Select";
+import { t, type Key } from "../i18n";
+import { decimalSep } from "../money";
 
 type TextProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & {
   label: string;
@@ -20,7 +22,7 @@ export function TextField({ label, value, onChange, hint, ...rest }: TextProps) 
 }
 
 /** Amount input: free text, parsed to minor units by the caller. */
-export const MoneyField = (p: Omit<TextProps, "inputMode">) => <TextField inputMode="decimal" placeholder="0,00" {...p} />;
+export const MoneyField = (p: Omit<TextProps, "inputMode">) => <TextField inputMode="decimal" placeholder={`0${decimalSep()}00`} {...p} />;
 
 export function SelectField({
   label,
@@ -76,6 +78,6 @@ export function Choice<T extends string>({
 }
 
 export const currencyOptions = (codes: readonly string[]): SelectOption[] => {
-  const names: Record<string, string> = { EUR: "Euro", USD: "Dolar", TRY: "Türk lirası", GBP: "Sterlin" };
-  return codes.map((c) => ({ value: c, label: `${c} · ${names[c] ?? c}` }));
+  const names: Record<string, Key> = { EUR: "cur.EUR", USD: "cur.USD", TRY: "cur.TRY", GBP: "cur.GBP" };
+  return codes.map((c) => ({ value: c, label: names[c] ? `${c} · ${t(names[c])}` : c }));
 };

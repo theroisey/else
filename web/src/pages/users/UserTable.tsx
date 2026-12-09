@@ -9,13 +9,12 @@ import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { Av, roleOf, short, useErrorToast } from "../common";
-
-const ROLE = { admin: "Yönetici", partner: "Ortak", client: "Müşteri" } as const;
+import { t } from "../../i18n";
 
 function StatusBadge({ status }: { status: User["status"] }) {
-  if (status === "active") return <Badge tone="ok">Aktif</Badge>;
-  if (status === "invited") return <Badge tone="wa">Davet edildi</Badge>;
-  return <Badge>Kapalı</Badge>;
+  if (status === "active") return <Badge tone="ok">{t("user.active")}</Badge>;
+  if (status === "invited") return <Badge tone="wa">{t("user.invited")}</Badge>;
+  return <Badge>{t("user.disabled")}</Badge>;
 }
 
 /** Demo `userTable`: person, role, client and status; admins get view-as and enable/disable. */
@@ -25,7 +24,7 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
   const fail = useErrorToast();
   const w = useWrite<{ status: string }, User>("PATCH");
   const adm = roleOf(me) === "admin" && !me.view_as;
-  if (!list.length) return <Empty>Kullanıcı bulunmuyor.</Empty>;
+  if (!list.length) return <Empty>{t("user.none")}</Empty>;
   const viewAs = async (u: User) => {
     try {
       await api("POST", "/api/view-as", { user_id: u.id });
@@ -43,17 +42,17 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
       <table className="stack">
         <thead>
           <tr>
-            <th>Kişi</th>
-            <th>Rol</th>
-            <th>Müşteri</th>
-            <th>Durum</th>
+            <th>{t("user.person")}</th>
+            <th>{t("user.role")}</th>
+            <th>{t("role.client")}</th>
+            <th>{t("common.status")}</th>
             {adm && <th />}
           </tr>
         </thead>
         <tbody>
           {list.map((u) => (
             <tr key={u.id}>
-              <td data-l="Kişi">
+              <td data-l={t("user.person")}>
                 <span className="cellu">
                   <Av name={u.name} role={u.role} />
                   <span>
@@ -62,9 +61,9 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
                   </span>
                 </span>
               </td>
-              <td data-l="Rol">{ROLE[u.role]}</td>
-              <td data-l="Müşteri">{u.client_name ? short(u.client_name) : <span className="muted">—</span>}</td>
-              <td data-l="Durum">
+              <td data-l={t("user.role")}>{t(`role.${u.role}`)}</td>
+              <td data-l={t("role.client")}>{u.client_name ? short(u.client_name) : <span className="muted">—</span>}</td>
+              <td data-l={t("common.status")}>
                 <StatusBadge status={u.status} />
               </td>
               {adm && (
@@ -72,12 +71,12 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
                   {u.role !== "admin" && u.status !== "disabled" && (
                     <Button size="sm" onClick={() => viewAs(u)}>
                       <Icon icon={faEye} />
-                      Gözünden gör
+                      {t("user.viewAs")}
                     </Button>
                   )}{" "}
                   {u.id !== me.id && (
                     <Button size="sm" variant="ghost" disabled={w.pending} onClick={() => toggle(u)}>
-                      {u.status === "disabled" ? "Aç" : "Kapat"}
+                      {u.status === "disabled" ? t("user.enable") : t("user.disable")}
                     </Button>
                   )}
                 </td>
