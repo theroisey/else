@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod auth;
 pub mod charges;
 pub mod clients;
@@ -11,6 +12,7 @@ pub mod push;
 pub mod recurring;
 pub mod reminders;
 pub mod requests;
+pub mod search;
 pub mod services;
 pub mod settings;
 pub mod tasks;

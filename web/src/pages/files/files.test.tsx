@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { meAs, mockApi, renderAt } from "../../test-utils";
 import { FilesTable } from "./FilesTable";
 import { ClientPage } from "../clients/ClientPage";
@@ -137,7 +137,8 @@ describe("Settings", () => {
     const field = await screen.findByLabelText("Otomatik onay süresi (gün)");
     await waitFor(() => expect(field).toHaveValue("7"));
     fireEvent.change(field, { target: { value: "10" } });
-    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    // The Profil card has its own Kaydet: use the one in the Talepler card.
+    fireEvent.click(within(field.closest("section") as HTMLElement).getByRole("button", { name: "Kaydet" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({
         auto_approve_days: 10,

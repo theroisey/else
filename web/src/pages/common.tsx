@@ -137,3 +137,21 @@ export function ServiceBadge({ status }: { status: ServiceStatus }) {
 /** Charge description with its period, e.g. `Reklam yönetimi · Aralık 2026`. */
 export const chargeTitle = (c: { description: string; period: string | null }) =>
   c.period ? `${c.description} · ${monthLabel(c.period)}` : c.description;
+
+/** `15 Ara 2026 10:00` for a UTC instant, in the office's timezone (the one it was entered in). */
+export const when = (at: string, timeZone?: string) => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(at))
+      .map((p) => [p.type, p.value]),
+  );
+  return `${fd(`${parts.year}-${parts.month}-${parts.day}`)} ${parts.hour}:${parts.minute}`;
+};

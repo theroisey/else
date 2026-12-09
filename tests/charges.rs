@@ -460,3 +460,35 @@ async fn amounts_above_safe_integer_are_422() {
         .await;
     assert_eq!(s, 200, "{b}");
 }
+
+#[tokio::test]
+async fn admin_payment_history_filters_by_month() {
+    let c = ctx().await;
+    let a = insert_charge(&c.t.state, "A", 10000, "EUR", &c.day(5), None).await;
+    let b = insert_charge(&c.t.state, "B", 5000, "TRY", &c.day(5), None).await;
+    c.pay(&a, 4000).await;
+    c.pay(&b, 5000).await;
+    let month = &c.day(0)[..7];
+    let list = c.get(&format!("/api/payments?month={month}")).await;
+    let mut got: Vec<_> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                e["currency"].as_str().unwrap().to_owned(),
+                e["amount"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    got.sort();
+    assert_eq!(got, [("EUR".to_owned(), 4000), ("TRY".to_owned(), 5000)]);
+    let none = c.get("/api/payments?month=1999-01").await;
+    assert_eq!(none, json!([]));
+    let (pc, _, _) = login_as(&c.t.state, Role::Partner, None).await;
+    let (s, _, _) = req("GET", "/api/payments")
+        .cookie(&pc)
+        .send(&c.t.router)
+        .await;
+    assert_eq!(s, 404);
+}

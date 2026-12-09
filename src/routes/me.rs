@@ -88,6 +88,7 @@ enum Theme {
 struct UpdateBody {
     locale: Option<Locale>,
     theme: Option<Theme>,
+    name: Option<String>,
 }
 
 async fn update(
@@ -96,6 +97,12 @@ async fn update(
     ApiJson(body): ApiJson<UpdateBody>,
 ) -> Result<Json<Value>, ApiError> {
     let actor = w.actor().clone();
+    let name = match body.name.as_deref().map(str::trim) {
+        Some(n) if n.is_empty() || n.chars().count() > 100 => {
+            return Err(ApiError::Invalid("name_required"));
+        }
+        other => other.map(str::to_owned),
+    };
     let locale = body.locale.map(|l| match l {
         Locale::Tr => "tr",
         Locale::En => "en",
@@ -112,8 +119,9 @@ async fn update(
         .db
         .write(move |tx| {
             tx.execute(
-                "UPDATE users SET locale = COALESCE(?1, locale), theme = COALESCE(?2, theme) WHERE id = ?3",
-                params![locale, theme, actor.user_id],
+                "UPDATE users SET locale = COALESCE(?1, locale), theme = COALESCE(?2, theme),
+                                  name = COALESCE(?4, name) WHERE id = ?3",
+                params![locale, theme, actor.user_id, name],
             )?;
             audit::record(tx, &actor, "me.updated", "user", &actor.user_id)?;
             profile(tx, &actor)

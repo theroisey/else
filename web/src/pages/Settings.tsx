@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { api, setCsrf, type Me, type Theme } from "../api/client";
+import { api, setCsrf, type Locale, type Me, type Theme } from "../api/client";
+import { ProfileCard } from "./settings/ProfileCard";
 import { t } from "../i18n";
 import { applyTheme } from "../theme";
 import { useToast } from "../ui/Toast";
@@ -10,10 +11,18 @@ import { useWrite } from "../api/money";
 import { disablePush, enablePush, pushState, pushSupported } from "../push";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { TextField } from "../ui/Form";
+import { SelectField, TextField } from "../ui/Form";
 import { roleOf, useErrorToast } from "./common";
 
-/** Settings: appearance, notifications, the admin's request settings and sign-out. Profile arrives in Plan 5. */
+const LOCALES: [Locale, string][] = [
+  ["tr", "Türkçe"],
+  ["en", "English"],
+  ["ro", "Română"],
+  ["de", "Deutsch"],
+  ["fr", "Français"],
+];
+
+/** Settings: profile, appearance and language, notifications, the admin's request settings and sign-out. */
 export function Settings({ me }: { me: Me }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -29,6 +38,17 @@ export function Settings({ me }: { me: Me }) {
     } catch {
       setLocalTheme(previous);
       applyTheme(previous);
+      toast(t("settings.saveFailed"), faTriangleExclamation);
+    }
+  };
+  const [locale, setLocalLocale] = useState<Locale>(me.locale);
+  const setLocale = async (next: Locale) => {
+    const previous = locale;
+    setLocalLocale(next);
+    try {
+      qc.setQueryData(["me"], await api<Me>("PATCH", "/api/me", { locale: next }));
+    } catch {
+      setLocalLocale(previous);
       toast(t("settings.saveFailed"), faTriangleExclamation);
     }
   };
@@ -57,6 +77,7 @@ export function Settings({ me }: { me: Me }) {
         </div>
       </header>
       <div className="grid2c">
+        <ProfileCard me={me} />
         <Notifications readOnly={readOnly} />
         {roleOf(me) === "admin" && !readOnly && <RequestSettings />}
         <section className="card">
@@ -82,6 +103,16 @@ export function Settings({ me }: { me: Me }) {
                 ))}
               </div>
             </div>
+            {readOnly ? null : (
+              <SelectField
+                label="Dil"
+                name="locale"
+                value={locale}
+                onChange={(v) => setLocale(v as Locale)}
+                options={LOCALES.map(([value, label]) => ({ value, label }))}
+                hint="Çeviriler hazırlanıyor."
+              />
+            )}
           </div>
         </section>
         <section className="card">

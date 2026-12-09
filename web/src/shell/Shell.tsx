@@ -10,6 +10,7 @@ import { Icon } from "../ui/Icon";
 import { NAV, items } from "./nav";
 import { useRequests } from "../api/requests";
 import { useReminders } from "../api/work";
+import { SearchDialog } from "./SearchDialog";
 
 const initials = (n: string) =>
   n
@@ -44,6 +45,17 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
   const location = useLocation();
   const qc = useQueryClient();
   const [more, setMore] = useState(false);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const fresh = useFresh(location.pathname);
   const viewed = me.view_as;
   const role = viewed?.role ?? me.role;
@@ -122,7 +134,7 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
               <span className="bdiv" />
               <span className="bname">ELSE</span>
             </div>
-            <button type="button" className="search" aria-label={t("shell.searchLabel")}>
+            <button type="button" className="search" aria-label={t("shell.searchLabel")} onClick={() => setSearching(true)}>
               <Icon icon={faMagnifyingGlass} />
               <span>{t("shell.search")}</span>
               <kbd>⌘K</kbd>
@@ -163,6 +175,7 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
           ))}
         </ul>
       </Dialog>
+      <SearchDialog open={searching} onClose={() => setSearching(false)} />
     </div>
   );
 }

@@ -459,19 +459,23 @@ async fn refund(
 #[derive(Deserialize)]
 struct HistoryQuery {
     year: Option<i32>,
+    /// `YYYY-MM`: only that month (the admin's Today screen).
+    month: Option<String>,
 }
 
-/// The client's own payment history: payments and refunds, newest first.
+/// Payment history: payments and refunds, newest first. A client sees its own; an admin all.
 async fn client_payments(
     State(state): State<AppState>,
     actor: Actor,
     Query(q): Query<HistoryQuery>,
 ) -> Result<Json<Value>, ApiError> {
     let scope = scope(&actor);
-    if !scope.is_client() {
+    // Clients read their own history; admins read every client's. Partners have no history here.
+    if matches!(scope, Scope::Partner(_)) {
         return Err(ApiError::NotFound);
     }
     let year = q.year.map(|y| format!("{y:04}"));
+    let month = q.month.filter(|m| m.len() == 7);
     let rows = state
         .db
         .read(move |c| {
@@ -479,16 +483,18 @@ async fn client_payments(
                 "SELECT kind, date, amount, currency, description, charge_id FROM (
                    SELECT 'payment' AS kind, p.paid_on AS date, p.amount, ch.currency, ch.description,
                           ch.id AS charge_id, p.created_at AS at
-                   FROM payments p JOIN charges ch ON ch.id = p.charge_id WHERE ch.client_id = :scope
+                   FROM payments p JOIN charges ch ON ch.id = p.charge_id
+                   WHERE (:scope = '' OR ch.client_id = :scope)
                    UNION ALL
                    SELECT 'refund', r.refunded_on, r.amount, ch.currency, ch.description, ch.id, r.created_at
                    FROM refunds r JOIN payments p ON p.id = r.payment_id
-                   JOIN charges ch ON ch.id = p.charge_id WHERE ch.client_id = :scope)
-                 WHERE :year IS NULL OR substr(date, 1, 4) = :year
+                   JOIN charges ch ON ch.id = p.charge_id WHERE (:scope = '' OR ch.client_id = :scope))
+                 WHERE (:year IS NULL OR substr(date, 1, 4) = :year)
+                   AND (:month IS NULL OR substr(date, 1, 7) = :month)
                  ORDER BY date DESC, at DESC",
             )?;
             let rows = st
-                .query_map(named_params! {":scope": scope.param(), ":year": year}, |r| {
+                .query_map(named_params! {":scope": scope.param(), ":year": year, ":month": month}, |r| {
                     Ok(json!({
                         "kind": r.get::<_, String>(0)?,
                         "date": r.get::<_, String>(1)?,
