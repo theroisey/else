@@ -249,7 +249,7 @@ async fn create(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let archived: Option<bool> = tx
                     .query_row(
                         "SELECT archived_at IS NOT NULL FROM clients WHERE id = ?1",
@@ -316,7 +316,7 @@ async fn cancel(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let (cancelled, _, net) = charge_state(tx, &id)?;
                 if cancelled {
                     return Err(ApiError::Conflict("charge_cancelled"));
@@ -378,7 +378,7 @@ async fn pay(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let (cancelled, amount, net) = charge_state(tx, &id)?;
                 if cancelled {
                     return Err(ApiError::Conflict("charge_cancelled"));
@@ -422,7 +422,7 @@ async fn refund(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let (charge_id, unrefunded, paid_on): (String, i64, String) = tx
                     .query_row(
                         "SELECT p.charge_id, p.amount - COALESCE((SELECT SUM(r.amount) FROM refunds r

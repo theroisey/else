@@ -33,6 +33,8 @@ export function Settings({ me }: { me: Me }) {
     }
   };
   const logout = async () => {
+    // A shared device must not keep receiving this user's notifications.
+    await disablePush().catch(() => {});
     try {
       await api("POST", "/api/auth/logout");
     } catch {

@@ -7,6 +7,18 @@ const LABELS = {
   approved: "Onaylandı",
   revision: "Revizyon istendi",
   assigned: "Size atandı",
+  handover: "Devredildi",
+};
+
+/** A path on this origin, else the requests list: links never leave the app. */
+const safePath = (u) => {
+  if (typeof u !== "string" || !u.startsWith("/") || u.startsWith("//") || u.startsWith("/\\")) return "/requests";
+  try {
+    const url = new URL(u, self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search : "/requests";
+  } catch {
+    return "/requests";
+  }
 };
 
 self.addEventListener("push", (event) => {
@@ -20,17 +32,15 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification("Else", {
       body,
-      tag: data.u || "else",
-      data: {
-        u: typeof data.u === "string" && data.u.startsWith("/") ? data.u : "/requests",
-      },
+      tag: safePath(data.u),
+      data: { u: safePath(data.u) },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.u || "/requests", self.location.origin).href;
+  const url = new URL(safePath(event.notification.data?.u), self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {

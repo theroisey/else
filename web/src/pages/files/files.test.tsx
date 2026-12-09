@@ -146,6 +146,13 @@ describe("Settings", () => {
     expect(screen.getByText("Yalnızca giriş kodu gönderilir. Başka e-posta gitmez.")).toBeInTheDocument();
   });
 
+  it("drops this device's push subscription on logout", async () => {
+    mockApi({ "POST /api/auth/logout": {} });
+    renderAt("/settings", "/settings", <Settings me={meAs("client")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
+    await waitFor(() => expect(push.disablePush).toHaveBeenCalled());
+  });
+
   it("hides the field from others and turns push on", async () => {
     mockApi({});
     renderAt("/settings", "/settings", <Settings me={meAs("client")} />);

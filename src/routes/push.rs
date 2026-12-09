@@ -88,7 +88,7 @@ async fn subscribe(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let id = Uuid::new_v4().to_string();
                 tx.execute(
                     "INSERT INTO push_subscriptions(id, user_id, endpoint, keys) VALUES (?1, ?2, ?3, ?4)
@@ -130,7 +130,7 @@ async fn unsubscribe(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let sid: Option<String> = {
                     use rusqlite::OptionalExtension;
                     tx.query_row(

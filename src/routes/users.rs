@@ -134,7 +134,7 @@ async fn invite(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 if let Some(cid) = &client_id {
                     let exists: i64 = tx
                         .query_row(
@@ -246,7 +246,7 @@ async fn update(
             // A plain update is naturally idempotent; store a response only when the
             // client sent a request_id.
             match request_id {
-                Some(rid) => idempotency::run(tx, &actor.user_id, rid, apply),
+                Some(rid) => idempotency::run(tx, &actor, rid, apply),
                 None => apply(tx),
             }
         })

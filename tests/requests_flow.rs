@@ -471,3 +471,73 @@ async fn system_lines_are_json_events() {
         assert_eq!(i["body"], "");
     }
 }
+
+#[tokio::test]
+async fn handover_notifies_the_new_handlers_not_the_client() {
+    let c = ctx().await;
+    let id = c
+        .open(
+            &c.client,
+            json!({"target": "partner", "partner_id": c.partner.2}),
+        )
+        .await;
+    exec(&c.t.state, "DELETE FROM notifications").await;
+    c.act(&c.partner, &id, "handover", json!({})).await;
+    assert_eq!(scalar(&c.t.state, "SELECT COUNT(*) FROM notifications WHERE user_id IN (SELECT id FROM users WHERE role = 'client')").await, 0);
+    assert_eq!(text(&c.t.state, "SELECT group_concat(kind) FROM notifications WHERE user_id IN (SELECT id FROM users WHERE role = 'admin')").await, "handover");
+    exec(&c.t.state, "DELETE FROM notifications").await;
+    c.act(
+        &c.admin,
+        &id,
+        "handover",
+        json!({"partner_id": c.partner.2}),
+    )
+    .await;
+    assert_eq!(
+        text(
+            &c.t.state,
+            "SELECT group_concat(user_id || ':' || kind) FROM notifications"
+        )
+        .await,
+        format!("{}:handover", c.partner.2)
+    );
+}
+
+#[tokio::test]
+async fn a_request_id_reused_on_another_write_is_409() {
+    let c = ctx().await;
+    let id = c.open(&c.client, json!({})).await;
+    let rid = rid();
+    let send = |path: String, body: Value| {
+        let router = c.t.router.clone();
+        let (cookie, csrf) = (c.admin.0.clone(), c.admin.1.clone());
+        async move {
+            let (s, b, _) = req("POST", &path)
+                .auth(&cookie, &csrf)
+                .json(body)
+                .send(&router)
+                .await;
+            (s.as_u16(), b)
+        }
+    };
+    let msg = json!({"request_id": rid, "body": "x", "file_ids": []});
+    assert_eq!(
+        send(format!("/api/requests/{id}/messages"), msg.clone())
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        send(format!("/api/requests/{id}/messages"), msg).await.0,
+        200,
+        "a true replay"
+    );
+    assert_eq!(
+        send(
+            format!("/api/requests/{id}/status"),
+            json!({"request_id": rid, "status": "info"})
+        )
+        .await,
+        (409, json!({"error": "request_id_reused"}))
+    );
+}

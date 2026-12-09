@@ -33,7 +33,7 @@ async fn echo(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, rid, |tx| {
+            idempotency::run(tx, &actor, rid, |tx| {
                 let n = ECHO_RUNS.fetch_add(1, Ordering::SeqCst) + 1;
                 audit::record(tx, &actor, "echo.ran", "echo", "x")?;
                 Ok(json!({ "runs": n, "salt": uuid::Uuid::new_v4().to_string() }))

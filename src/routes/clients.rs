@@ -139,7 +139,7 @@ async fn create(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let id = Uuid::new_v4().to_string();
                 tx.execute(
                     "INSERT INTO clients(id, name) VALUES (?1, ?2)",
@@ -178,7 +178,7 @@ async fn update(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let found: i64 = tx
                     .query_row("SELECT COUNT(*) FROM clients WHERE id = ?1", [&id], |r| {
                         r.get(0)

@@ -30,7 +30,8 @@ str_enum!(Priority { Normal => "normal", Urgent => "urgent" });
 str_enum!(
     /// Notification events; `as_str` is the stored notification kind.
     Event { Created => "created", Message => "message", Delivered => "delivered",
-        Approved => "approved", Revision => "revision", Assigned => "assigned" }
+        Approved => "approved", Revision => "revision", Assigned => "assigned",
+        Handover => "handover" }
 );
 
 /// What the rules need to know about one request.
@@ -97,6 +98,14 @@ pub fn recipients(
         .filter(|c| {
             if event == Event::Assigned {
                 return assignee == Some(c.user_id.as_str());
+            }
+            // A handover reaches the side that now handles the request, never the client.
+            if event == Event::Handover {
+                return match c.role {
+                    Role::Client => false,
+                    Role::Partner => r.partner_id.as_deref() == Some(c.user_id.as_str()),
+                    Role::Admin => r.target == Target::Dev || assignee == Some(c.user_id.as_str()),
+                };
             }
             match c.role {
                 Role::Client => c.client_id.as_deref() == Some(r.client_id.as_str()),

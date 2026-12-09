@@ -282,7 +282,7 @@ async fn create(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let sc = scope(&actor);
                 match visible_client(tx, &sc, &body.client_id)? {
                     None => return Err(ApiError::NotFound),
@@ -546,7 +546,7 @@ async fn act(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let sc = scope(&actor);
                 let who = actor.effective();
                 let visible: bool = tx
@@ -665,7 +665,7 @@ async fn act(
                         };
                         set_status(tx, &id, Status::New)?;
                         system_line(tx, &id, to)?;
-                        notify(tx, Event::Created, &id, me)?;
+                        notify(tx, Event::Handover, &id, me)?;
                     }
                     "deliver" => {
                         if !handler {
