@@ -23,10 +23,11 @@ import { ClientTasksTab } from "../tasks/ClientTasksTab";
 import { RequestTable } from "../requests/RequestsPage";
 import { NewRequestDialog } from "../requests/NewRequestDialog";
 import { ReqBadge } from "../requests/labels";
+import { ClientUsersTab } from "../users/ClientUsersTab";
 
 type Tab = "ozet" | "hizmet" | "borc" | "talep" | "gorev" | "dosya" | "kisi" | "gecmis";
 
-/** Demo `P.client`. Users and history tabs arrive in later plans. */
+/** Demo `P.client`. */
 export function ClientPage({ me }: { me: Me }) {
   const { id = "" } = useParams();
   const role = roleOf(me);
@@ -166,12 +167,13 @@ export function ClientPage({ me }: { me: Me }) {
           </>
         )}
         {tab === "gorev" && role !== "client" && <ClientTasksTab me={me} clientId={c.id} />}
+        {tab === "kisi" && role === "admin" && <ClientUsersTab me={me} clientId={c.id} />}
         {tab === "dosya" && (
           <Card>
             <FilesTable clientId={c.id} />
           </Card>
         )}
-        {!["ozet", "hizmet", "borc", "talep", "gorev", "dosya"].includes(tab) && (
+        {!["ozet", "hizmet", "borc", "talep", "gorev", "dosya", "kisi"].includes(tab) && (
           <Placeholder title={tabs.find((x) => x[0] === tab)?.[1] ?? ""} />
         )}
       </div>

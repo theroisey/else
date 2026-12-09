@@ -188,6 +188,8 @@ const MONEY_KEYS = new Set([
   "tasks",
   "reminders",
   "recurring",
+  "users",
+  "audit",
 ]);
 
 /**
