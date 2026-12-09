@@ -7,5 +7,6 @@ pub mod files;
 pub mod me;
 pub mod notifications;
 pub mod partners;
+pub mod requests;
 pub mod services;
 pub mod users;

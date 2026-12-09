@@ -33,7 +33,10 @@ fn load(
     id: Option<&str>,
 ) -> Result<Vec<Value>, DbError> {
     let sql = format!(
-        "SELECT c.id, c.name, c.archived_at IS NOT NULL FROM clients c
+        "SELECT c.id, c.name, c.archived_at IS NOT NULL,
+                (SELECT COUNT(*) FROM requests rq WHERE rq.client_id = c.id
+                  AND rq.status NOT IN ('done', 'cancelled'))
+         FROM clients c
          WHERE {} AND (:id IS NULL OR c.id = :id)
          ORDER BY c.archived_at IS NOT NULL, c.name COLLATE NOCASE, c.id",
         clients_where(scope)
@@ -45,6 +48,7 @@ fn load(
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, bool>(2)?,
+                r.get::<_, i64>(3)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -56,7 +60,7 @@ fn load(
     );
     let mut sums = c.prepare(&sums_sql)?;
     let mut out = Vec::with_capacity(clients.len());
-    for (cid, name, archived) in clients {
+    for (cid, name, archived, open_requests) in clients {
         let rows = sums
             .query_map(
                 named_params! {":today": today, ":client": cid, ":scope": scope.param()},
@@ -77,7 +81,7 @@ fn load(
         )?;
         out.push(json!({
             "id": cid, "name": name, "archived": archived,
-            "open": open, "overdue": overdue, "open_requests": 0,
+            "open": open, "overdue": overdue, "open_requests": open_requests,
         }));
     }
     Ok(out)

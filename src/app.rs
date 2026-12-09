@@ -91,6 +91,7 @@ fn api() -> Router<AppState> {
         .merge(crate::routes::expenses::routes())
         .merge(crate::routes::files::routes())
         .merge(crate::routes::notifications::routes())
+        .merge(crate::routes::requests::routes())
 }
 
 const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; \
