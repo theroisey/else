@@ -182,7 +182,7 @@ async fn create_move(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let ok: i64 = tx
                     .query_row(
                         "SELECT COUNT(*) FROM users WHERE id = ?1 AND role = 'partner'",

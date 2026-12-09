@@ -99,7 +99,7 @@ pub fn sniff(name: &str, bytes: &[u8]) -> Result<Kind, FileError> {
         Some(m) if m == "application/zip" || m.starts_with("application/vnd.openxmlformats") => {
             ooxml_kind(bytes)
         }
-        Some("video/mp4") => Kind::Mp4,
+        Some("video/mp4") | Some("video/x-m4v") => Kind::Mp4,
         Some("video/quicktime") => Kind::Mov,
         Some("video/webm") => Kind::Webm,
         // Text-like matches (XML, HTML, scripts) are judged as text below.

@@ -62,6 +62,8 @@ fn sniff_reads_content_not_names() {
     ]);
     assert_eq!(sniff("t.xlsx", &xlsx).unwrap(), Kind::Xlsx);
     assert_eq!(sniff("a.zip", &zip(&[("x.txt", b"x")])).unwrap(), Kind::Zip);
+    let m4v = b"\0\0\0\x18ftypM4V \0\0\0\x01M4V isom\0\0\0\x08free";
+    assert_eq!(sniff("klip.m4v", m4v).unwrap(), Kind::Mp4);
     assert!(
         sniff("a.docx", &zip(&[("x.txt", b"x")])).is_err(),
         "a plain zip is not a docx"
@@ -291,4 +293,24 @@ fn ensure_stored_rewrites_a_blob_removed_by_a_purge() {
     std::fs::remove_file(&path).unwrap();
     roisey_else::files::ensure_stored(dir.path(), &sha, PNG).unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), PNG);
+}
+
+#[tokio::test]
+async fn replayed_upload_leaves_no_orphan_blob() {
+    let (t, c, s) = setup().await;
+    let id = rid();
+    for bytes in [b"first".as_slice(), b"second".as_slice()] {
+        let (ct, body) = multipart(
+            &[("request_id", &id), ("client_id", "A")],
+            Some(("a.txt", bytes)),
+        );
+        let (st, _, _) = req("POST", "/api/files")
+            .auth(&c, &s)
+            .raw(&ct, body)
+            .send(&t.router)
+            .await;
+        assert_eq!(st, 200);
+    }
+    assert_eq!(scalar(&t.state, "SELECT COUNT(*) FROM files").await, 1);
+    assert_eq!(blobs(&t), 1, "the replay's bytes are not kept");
 }

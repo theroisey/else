@@ -147,7 +147,7 @@ async fn create(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 if let Some(cid) = &client_id {
                     let n: i64 = tx
                         .query_row("SELECT COUNT(*) FROM clients WHERE id = ?1", [cid], |r| r.get(0))
@@ -189,7 +189,7 @@ async fn mark_paid(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let changed = tx
                     .execute(
                         "UPDATE expenses SET paid = 1 WHERE id = ?1 AND paid = 0",

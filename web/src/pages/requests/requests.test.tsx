@@ -141,6 +141,23 @@ describe("NewRequestDialog", () => {
     });
   });
 
+  it("keeps every chip when a second pick starts during an upload", async () => {
+    mockApi({
+      ...targets([]),
+      "POST /api/files": (b: unknown) => {
+        const name = (b as { file: string }).file;
+        return { status: 200, body: { id: name, name, mime: "image/png", size: 10 } };
+      },
+    });
+    renderAt("/", "/", <NewRequestDialog open me={meAs("client")} onClose={() => {}} />);
+    const input = await screen.findByLabelText("Dosya ekle");
+    fireEvent.change(input, { target: { files: [new File(["a"], "a.png", { type: "image/png" })] } });
+    fireEvent.change(input, { target: { files: [new File(["b"], "b.png", { type: "image/png" })] } });
+    expect(await screen.findByText("a.png")).toBeInTheDocument();
+    expect(await screen.findByText("b.png")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("a.png")).toBeInTheDocument());
+  });
+
   it("refuses a file over 25 MB before any upload", async () => {
     const calls = mockApi(targets([]));
     renderAt("/", "/", <NewRequestDialog open me={meAs("client")} onClose={() => {}} />);

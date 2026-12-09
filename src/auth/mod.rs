@@ -61,6 +61,8 @@ pub struct Actor {
     pub session_id: String,
     pub csrf: String,
     pub view_as: Option<ViewAs>,
+    /// "METHOD /path" of the write being served (set by `Writer`), scoping its request_id.
+    pub write_scope: String,
 }
 
 impl Actor {
@@ -139,6 +141,8 @@ impl FromRequestParts<AppState> for Writer {
         if actor.view_as.is_some() {
             return Err(ApiError::ReadOnly);
         }
+        let mut actor = actor;
+        actor.write_scope = format!("{} {}", parts.method, parts.uri.path());
         Ok(Writer(actor))
     }
 }

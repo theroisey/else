@@ -296,7 +296,7 @@ async fn create(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let archived: Option<bool> = tx
                     .query_row(
                         "SELECT archived_at IS NOT NULL FROM clients WHERE id = ?1",
@@ -357,7 +357,7 @@ async fn add_term(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let svc: Option<(String, String, String)> = tx
                     .query_row(
                         "SELECT frequency, start_date, status FROM services WHERE id = ?1",
@@ -439,7 +439,7 @@ async fn set_status(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let status: Option<String> = tx
                     .query_row("SELECT status FROM services WHERE id = ?1", [&id], |r| {
                         r.get(0)

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { faCircleExclamation, faPaperclip, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { MAX_FILE, uploadFile, type FileMeta } from "../api/requests";
 import { errorText } from "../i18n";
@@ -29,24 +29,34 @@ export function FilePicker({
   const id = useId();
   const toast = useToast();
   const [busy, setBusy] = useState(0);
+  // Uploads finish out of order and across renders: always add to the latest list, and drop
+  // results for a client that is no longer selected (files are staged for one client).
+  const current = useRef({ files, clientId });
+  current.current = { files, clientId };
+  const inFlight = useRef(0);
   const pick = async (list: FileList | null) => {
-    const picked = [...(list ?? [])];
-    let out = files;
-    for (const f of picked) {
+    const forClient = clientId;
+    for (const f of [...(list ?? [])]) {
       if (f.size > MAX_FILE) {
         toast(errorText("file_too_large"), faCircleExclamation);
         continue;
       }
-      setBusy((n) => n + 1);
+      inFlight.current += 1;
+      setBusy(inFlight.current);
       onBusy?.(true);
       try {
-        out = [...out, await uploadFile(f, clientId)];
-        onChange(out);
+        const meta = await uploadFile(f, forClient);
+        if (current.current.clientId === forClient) {
+          const next = [...current.current.files, meta];
+          current.current = { ...current.current, files: next };
+          onChange(next);
+        }
       } catch (e) {
         toast(errorText(e instanceof ApiError ? e.code : "internal"), faCircleExclamation);
       } finally {
-        setBusy((n) => n - 1);
-        onBusy?.(false);
+        inFlight.current -= 1;
+        setBusy(inFlight.current);
+        if (inFlight.current === 0) onBusy?.(false);
       }
     }
   };

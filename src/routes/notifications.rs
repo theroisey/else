@@ -74,11 +74,12 @@ async fn mark_read(
     w: Writer,
     ApiJson(body): ApiJson<ReadBody>,
 ) -> Result<Json<Value>, ApiError> {
-    let me = w.actor().user_id.clone();
+    let actor = w.actor().clone();
+    let me = actor.user_id.clone();
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &me, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 let now = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
                 let n = match (&body.ids, &body.request) {
                     (Some(ids), _) => {

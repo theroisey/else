@@ -51,7 +51,7 @@ async fn update(
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
                 tx.execute(
                     "INSERT INTO settings(key, value) VALUES ('auto_approve_days', ?1)
                      ON CONFLICT(key) DO UPDATE SET value = excluded.value",

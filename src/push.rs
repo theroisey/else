@@ -51,13 +51,18 @@ pub fn load_or_create_vapid(data_dir: &Path, env_private: Option<&str>) -> io::R
         return Vapid::from_secret(&from_pkcs8_b64(k)?);
     }
     let path = data_dir.join("vapid.json");
-    if let Ok(text) = std::fs::read_to_string(&path) {
-        let v: serde_json::Value =
-            serde_json::from_str(&text).map_err(|e| io::Error::other(e.to_string()))?;
-        let k = v["private_key"]
-            .as_str()
-            .ok_or_else(|| io::Error::other("vapid.json has no private_key"))?;
-        return Vapid::from_secret(&from_pkcs8_b64(k)?);
+    match std::fs::read_to_string(&path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        // Any other error must not replace the key: that would end every subscription.
+        Err(e) => return Err(e),
+        Ok(text) => {
+            let v: serde_json::Value =
+                serde_json::from_str(&text).map_err(|e| io::Error::other(e.to_string()))?;
+            let k = v["private_key"]
+                .as_str()
+                .ok_or_else(|| io::Error::other("vapid.json has no private_key"))?;
+            return Vapid::from_secret(&from_pkcs8_b64(k)?);
+        }
     }
     let secret = loop {
         let bytes: [u8; 32] = rand::random();
@@ -184,17 +189,19 @@ impl PushSender for WebPushSender {
     }
 }
 
+/// The worker's batch: unpushed notifications in creation order (index `notifications_unpushed`).
+pub const DRAIN_SQL: &str = "SELECT n.id, n.user_id, n.kind, r.id, r.number
+     FROM notifications n INDEXED BY notifications_unpushed
+     JOIN requests r ON r.id = n.ref
+     WHERE n.pushed_at IS NULL ORDER BY n.created_at LIMIT 100";
+
 /// Pushes up to 100 unpushed notifications and marks them pushed. Returns how many it took.
 pub async fn drain(state: &AppState) -> Result<usize, DbError> {
     type Row = (String, String, String, String, i64);
     let rows: Vec<(Row, Vec<(String, Subscription)>)> = state
         .db
         .read(|c| {
-            let mut st = c.prepare(
-                "SELECT n.id, n.user_id, n.kind, r.id, r.number FROM notifications n
-                 JOIN requests r ON r.id = n.ref
-                 WHERE n.pushed_at IS NULL ORDER BY n.created_at, n.rowid LIMIT 100",
-            )?;
+            let mut st = c.prepare(DRAIN_SQL)?;
             let rows = st
                 .query_map([], |r| {
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))

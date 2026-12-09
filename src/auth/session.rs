@@ -198,6 +198,7 @@ pub async fn authenticate(db: &Db, token: &str) -> Result<(Actor, bool), ApiErro
                     session_id: row.session_id,
                     csrf: row.csrf,
                     view_as,
+                    write_scope: String::new(),
                 },
                 slid,
             ))

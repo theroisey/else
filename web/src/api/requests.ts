@@ -81,7 +81,7 @@ export type RequestDetail = {
 
 export type Notification = {
   id: string;
-  kind: "created" | "message" | "delivered" | "approved" | "revision" | "assigned";
+  kind: "created" | "message" | "delivered" | "approved" | "revision" | "assigned" | "handover";
   request_id: string;
   request_number: number;
   read: boolean;

@@ -116,10 +116,11 @@ async fn upload(
             ApiError::Internal
         })?;
     let dir = state.config.data_dir.clone();
+    let sha_kept = sha.clone();
     let out = state
         .db
         .write(move |tx| {
-            idempotency::run(tx, &actor.user_id, rid, |tx| {
+            idempotency::run(tx, &actor, rid, |tx| {
                 // The purge job holds the writer while it deletes blobs; inside this transaction
                 // no purge can run, so re-check that the blob still exists.
                 ensure_stored(&dir, &sha, &kept).map_err(|e| {
@@ -137,8 +138,25 @@ async fn upload(
                 Ok(json!({"id": id, "name": name, "mime": kind.mime(), "size": size}))
             })
         })
-        .await?;
-    Ok(Json(out))
+        .await;
+    // A replay, a conflict or a failed write keeps no row: drop the blob unless a row uses it.
+    // This runs as a write, so no upload can sit between its own check and its insert.
+    let dir = state.config.data_dir.clone();
+    let _ = state
+        .db
+        .write(move |tx| {
+            let used: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM files WHERE sha256 = ?1)",
+                [&sha_kept],
+                |r| r.get(0),
+            )?;
+            if !used {
+                let _ = std::fs::remove_file(path_of(&dir, &sha_kept));
+            }
+            Ok::<_, DbError>(())
+        })
+        .await;
+    Ok(Json(out?))
 }
 
 /// RFC 5987 percent-encoding for `filename*`.
@@ -178,12 +196,15 @@ async fn download(
         })
         .await?;
     let (sha, name, mime) = row.ok_or(ApiError::NotFound)?;
-    let bytes = tokio::fs::read(path_of(&state.config.data_dir, &sha))
+    let file = tokio::fs::File::open(path_of(&state.config.data_dir, &sha))
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "file blob missing");
             ApiError::Internal
         })?;
+    let len = file.metadata().await.map_err(|_| ApiError::Internal)?.len();
+    // Stream the file: up to 25 MB never sits in memory.
+    let body = axum::body::Body::from_stream(tokio_util::io::ReaderStream::new(file));
     let ascii: String = name
         .chars()
         .map(|c| {
@@ -214,7 +235,8 @@ async fn download(
         header::CACHE_CONTROL,
         HeaderValue::from_static("private, no-store"),
     );
-    Ok((h, bytes).into_response())
+    h.insert(header::CONTENT_LENGTH, HeaderValue::from(len));
+    Ok((h, body).into_response())
 }
 
 #[derive(Deserialize)]

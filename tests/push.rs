@@ -253,3 +253,37 @@ async fn subscription_endpoint_must_be_a_push_service_and_is_capped() {
         1
     );
 }
+
+#[test]
+fn unreadable_vapid_file_is_an_error_not_a_new_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("vapid.json");
+    std::fs::write(&file, b"\xff\xfe").unwrap();
+    assert!(load_or_create_vapid(dir.path(), None).is_err());
+    assert_eq!(
+        std::fs::read(&file).unwrap(),
+        b"\xff\xfe",
+        "the file is left alone"
+    );
+}
+
+#[tokio::test]
+async fn push_worker_query_uses_the_unpushed_index() {
+    let t = test_app();
+    let plan = t
+        .state
+        .db
+        .read(|c| {
+            let mut st = c.prepare(&format!(
+                "EXPLAIN QUERY PLAN {}",
+                roisey_else::push::DRAIN_SQL
+            ))?;
+            let rows = st
+                .query_map([], |r| r.get::<_, String>(3))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok::<_, roisey_else::db::DbError>(rows.join(" | "))
+        })
+        .await
+        .unwrap();
+    assert!(plan.contains("notifications_unpushed"), "{plan}");
+}
