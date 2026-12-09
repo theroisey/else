@@ -13,14 +13,15 @@ import { NewTaskDialog } from "./NewTaskDialog";
 import { RecurringTable } from "./RecurringTable";
 import { ReminderRows } from "./ReminderRows";
 import { TaskRows } from "./TaskRows";
+import { t, type Key } from "../../i18n";
 
 type Tab = "tasks" | "rem" | "rec";
-const TABS: [Tab, string][] = [
-  ["tasks", "Görevler"],
-  ["rem", "Hatırlatıcılar"],
-  ["rec", "Tekrarlayan"],
+const TABS: [Tab, Key][] = [
+  ["tasks", "nav.tasks"],
+  ["rem", "task.reminders"],
+  ["rec", "task.recurring"],
 ];
-const ADD: Record<Tab, string> = { tasks: "Yeni görev", rem: "Hatırlatıcı", rec: "Tekrarlayan görev" };
+const ADD: Record<Tab, Key> = { tasks: "task.new", rem: "task.reminder", rec: "task.recurringTask" };
 
 /** Demo `P.tasks`. The tab lives in `?t=` so a reminder push opens Hatırlatıcılar. */
 export function TasksPage({ me }: { me: Me }) {
@@ -31,17 +32,17 @@ export function TasksPage({ me }: { me: Me }) {
   return (
     <>
       <Head
-        title="Görevler"
-        sub={role === "partner" ? "Size atanan ve müşterilerinizle ilgili görevler." : "Tüm görevler, proje gruplarına göre."}
+        title={t("nav.tasks")}
+        sub={role === "partner" ? t("task.leadPartner") : t("task.leadAdmin")}
       >
         {!me.view_as && (
           <Button variant="pri" onClick={() => setAdding(tab)}>
             <Icon icon={faPlus} />
-            {ADD[tab]}
+            {t(ADD[tab])}
           </Button>
         )}
       </Head>
-      <Seg items={TABS} value={tab} onChange={(t) => setParams(t === "tasks" ? {} : { t }, { replace: true })} />
+      <Seg items={TABS.map(([id, key]) => [id, t(key)] as [Tab, string])} value={tab} onChange={(x) => setParams(x === "tasks" ? {} : { t: x }, { replace: true })} />
       {tab === "tasks" && <TaskGroups me={me} />}
       {tab === "rem" && <Reminders me={me} />}
       {tab === "rec" && <RecurringList me={me} />}
@@ -63,7 +64,7 @@ function TaskGroups({ me }: { me: Me }) {
       </Card>
     );
   const groups = new Map<string, Task[]>();
-  for (const t of tasks) groups.set(t.group, [...(groups.get(t.group) ?? []), t]);
+  for (const task of tasks) groups.set(task.group, [...(groups.get(task.group) ?? []), task]);
   return (
     <div className="grid2c">
       {[...groups].map(([g, list]) => (
@@ -71,7 +72,7 @@ function TaskGroups({ me }: { me: Me }) {
           key={g}
           title={
             <>
-              {g} <span className="cnt2">{list.filter((t) => !t.done).length} açık</span>
+              {g} <span className="cnt2">{t("task.openCount", { n: list.filter((x) => !x.done).length })}</span>
             </>
           }
         >

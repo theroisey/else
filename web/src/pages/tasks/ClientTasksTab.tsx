@@ -7,6 +7,7 @@ import { Icon } from "../../ui/Icon";
 import { Card } from "../common";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { TaskRows } from "./TaskRows";
+import { t } from "../../i18n";
 
 /** Demo client page `gorev` tab: the client's tasks. */
 export function ClientTasksTab({ me, clientId }: { me: Me; clientId: string }) {
@@ -19,7 +20,7 @@ export function ClientTasksTab({ me, clientId }: { me: Me; clientId: string }) {
         <p className="below">
           <Button onClick={() => setAdding(true)}>
             <Icon icon={faPlus} />
-            Görev ekle
+            {t("task.add")}
           </Button>
         </p>
       )}

@@ -70,20 +70,20 @@ export function NewRequestDialog({ open, me, clientId, onClose }: { open: boolea
   return (
     <Dialog
       open={open}
-      title="Yeni talep"
+      title={t("req.new")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending || uploading || !cid} onClick={submit}>
-            Talebi gönder
+            {t("req.send")}
           </Button>
         </>
       }
     >
       {role !== "client" && (
         <SelectField
-          label="Müşteri"
+          label={t("role.client")}
           name="c"
           value={cid}
           onChange={pickClient}
@@ -91,24 +91,24 @@ export function NewRequestDialog({ open, me, clientId, onClose }: { open: boolea
         />
       )}
       <Choice
-        label="Kime"
+        label={t("req.to")}
         name="to"
         value={to}
         onChange={setTo}
-        options={[["dev", t("req.dev")] as [string, string], ...targets.map((p) => [p.id, `Ortak · ${p.name}`] as [string, string])]}
+        options={[["dev", t("req.dev")] as [string, string], ...targets.map((p) => [p.id, `${t("role.partner")} · ${p.name}`] as [string, string])]}
       />
-      {targets.length === 0 && <span className="h">Bu müşterinin ortağı yok.</span>}
-      <TextField label="Başlık" value={title} onChange={setTitle} required placeholder="Kısaca ne gerekiyor?" />
+      {targets.length === 0 && <span className="h">{t("req.noPartner")}</span>}
+      <TextField label={t("req.title")} value={title} onChange={setTitle} required placeholder={t("req.titlePlaceholder")} />
       <div className="grid2">
         <SelectField
-          label="Tür"
+          label={t("req.type")}
           name="ty"
           value={type}
           onChange={(v) => setType(v as ReqType)}
           options={TYPES.map((x) => ({ value: x, label: t(`req.type.${x}`) }))}
         />
         <SelectField
-          label="Öncelik"
+          label={t("req.priority")}
           name="pr"
           value={priority}
           onChange={(v) => setPriority(v as Priority)}
@@ -119,13 +119,13 @@ export function NewRequestDialog({ open, me, clientId, onClose }: { open: boolea
         />
       </div>
       <label className="fld">
-        Açıklama
+        {t("common.description")}
         <textarea
-          aria-label="Açıklama"
+          aria-label={t("common.description")}
           required
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Ne oluyor, ne olmasını istiyorsunuz?"
+          placeholder={t("req.bodyPlaceholder")}
         />
       </label>
       {cid && (
@@ -134,7 +134,7 @@ export function NewRequestDialog({ open, me, clientId, onClose }: { open: boolea
           files={files}
           onChange={setFiles}
           onBusy={setUploading}
-          hint="Görsel, PDF, Word, Excel ya da video. Dosya başına en fazla 25 MB."
+          hint={t("req.filesHint")}
         />
       )}
     </Dialog>

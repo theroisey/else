@@ -82,14 +82,14 @@ function Row({
   const partners = [...new Set(services.map((s) => s.current?.partner_name).filter((p): p is string => !!p))];
   return (
     <tr className="click" onClick={onOpen}>
-      <td data-l="Unvan">
+      <td data-l={t("client.nameShort")}>
         <span className="cellu">
           <Cav name={c.name} />
           <b>{c.name}</b>
         </span>
       </td>
       <td data-l={t("nav.services")} className="muted">
-        {services.length} hizmet
+        {t("client.serviceCount", { n: services.length })}
       </td>
       {admin && (
         <td data-l={t("role.partner")}>

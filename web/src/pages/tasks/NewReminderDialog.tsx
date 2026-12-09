@@ -8,6 +8,7 @@ import { TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { todayIso, useErrorToast } from "../common";
 import { addDays, ClientField } from "./fields";
+import { t } from "../../i18n";
 
 /** Demo `A.newRem`. The time is local to the office's timezone; the server stores UTC. */
 export function NewReminderDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -27,7 +28,7 @@ export function NewReminderDialog({ open, onClose }: { open: boolean; onClose: (
       await w.run("/api/reminders", { text: text.trim(), at: `${date}T${time}`, client_id: client || null });
       setText("");
       onClose();
-      toast("Hatırlatıcı eklendi", faBell);
+      toast(t("task.reminderAdded"), faBell);
     } catch (e) {
       fail(e);
     }
@@ -35,21 +36,21 @@ export function NewReminderDialog({ open, onClose }: { open: boolean; onClose: (
   return (
     <Dialog
       open={open}
-      title="Yeni hatırlatıcı"
+      title={t("task.newReminder")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending || !text.trim() || !date || !time} onClick={submit}>
-            Ekle
+            {t("common.add")}
           </Button>
         </>
       }
     >
-      <TextField label="Ne hatırlatılsın?" value={text} onChange={setText} required maxLength={200} />
+      <TextField label={t("task.reminderWhat")} value={text} onChange={setText} required maxLength={200} />
       <div className="grid2">
-        <TextField label="Tarih" type="date" value={date} onChange={setDate} />
-        <TextField label="Saat" type="time" value={time} onChange={setTime} />
+        <TextField label={t("common.date")} type="date" value={date} onChange={setDate} />
+        <TextField label={t("task.time")} type="time" value={time} onChange={setTime} />
       </div>
       <ClientField value={client} onChange={setClient} />
     </Dialog>

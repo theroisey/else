@@ -51,7 +51,7 @@ export function PartnersPage(_: { me: Me }) {
                       </span>
                     </td>
                     <td data-l={t("nav.clients")}>{p.clients.map(short).join(", ")}</td>
-                    <td className="num" data-l="Hak edilen">
+                    <td className="num" data-l={t("partner.earned")}>
                       {p.balances.map((b) => (
                         <div key={b.currency}>{formatMinor(b.earning, b.currency)}</div>
                       ))}

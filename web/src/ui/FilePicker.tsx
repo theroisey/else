@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { faCircleExclamation, faPaperclip, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { MAX_FILE, uploadFile, type FileMeta } from "../api/requests";
-import { errorText } from "../i18n";
+import { errorText, t } from "../i18n";
 import { ApiError } from "../api/client";
 import { FileChip } from "./FileChips";
 import { Icon } from "./Icon";
@@ -68,7 +68,7 @@ export function FilePicker({
           <button
             type="button"
             className="file-x"
-            aria-label={`${f.name} kaldır`}
+            aria-label={t("file.remove", { name: f.name })}
             onClick={() => onChange(files.filter((x) => x.id !== f.id))}
           >
             <Icon icon={faXmark} />
@@ -83,7 +83,7 @@ export function FilePicker({
       type="file"
       multiple
       hidden={compact}
-      aria-label="Dosya ekle"
+      aria-label={t("file.add")}
       onChange={(e) => {
         void pick(e.target.files);
         e.target.value = "";
@@ -96,7 +96,7 @@ export function FilePicker({
       <>
         <label className="btn sm ghost" style={{ cursor: "pointer" }}>
           <Icon icon={faPaperclip} />
-          <span>{busy ? "Yükleniyor…" : files.length ? `${files.length} dosya` : "Dosya ekle"}</span>
+          <span>{busy ? t("file.uploading") : files.length ? t("file.count", { n: files.length }) : t("file.add")}</span>
           {input}
         </label>
         {chips}
@@ -105,7 +105,7 @@ export function FilePicker({
   }
   return (
     <div className="fld">
-      <label htmlFor={id}>{busy ? "Dosyalar · yükleniyor…" : "Dosyalar"}</label>
+      <label htmlFor={id}>{busy ? t("file.uploadingAll") : t("nav.files")}</label>
       {input}
       {hint && <span className="h">{hint}</span>}
       {chips}

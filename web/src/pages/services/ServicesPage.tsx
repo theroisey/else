@@ -28,7 +28,7 @@ export function ServicesPage({ me }: { me: Me }) {
                 <div>
                   <h3>{s.name}</h3>
                   <div className="small muted svc-since">
-                    {s.frequency === "monthly" ? `${fd(s.start_date)} tarihinden beri` : `Tek seferlik · ${fd(s.start_date)}`}
+                    {s.frequency === "monthly" ? t("service.since", { date: fd(s.start_date) }) : `${t("service.once")} · ${fd(s.start_date)}`}
                   </div>
                 </div>
                 <ServiceBadge status={s.status} />

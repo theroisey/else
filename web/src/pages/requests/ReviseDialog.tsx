@@ -7,6 +7,7 @@ import { Dialog } from "../../ui/Dialog";
 import { FilePicker } from "../../ui/FilePicker";
 import { useToast } from "../../ui/Toast";
 import { useErrorToast } from "../common";
+import { t } from "../../i18n";
 
 /** Demo `A.revise`. */
 export function ReviseDialog({ open, q, onClose }: { open: boolean; q: RequestDetail; onClose: () => void }) {
@@ -21,7 +22,7 @@ export function ReviseDialog({ open, q, onClose }: { open: boolean; q: RequestDe
     if (open) freshId();
   }, [open, freshId]);
   const submit = async () => {
-    if (!reason.trim()) return toast("Neyin değişmesi gerektiğini yazın", faCircleExclamation);
+    if (!reason.trim()) return toast(t("req.reviseRequired"), faCircleExclamation);
     try {
       await w.run(`/api/requests/${q.id}/revise`, {
         reason: reason.trim(),
@@ -30,7 +31,7 @@ export function ReviseDialog({ open, q, onClose }: { open: boolean; q: RequestDe
       setReason("");
       setFiles([]);
       onClose();
-      toast("Revizyon istendi");
+      toast(t("ev.revision"));
     } catch (e) {
       fail(e);
     }
@@ -38,20 +39,20 @@ export function ReviseDialog({ open, q, onClose }: { open: boolean; q: RequestDe
   return (
     <Dialog
       open={open}
-      title="Revizyon iste"
+      title={t("req.revise")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending || uploading} onClick={submit}>
-            Revizyon iste
+            {t("req.revise")}
           </Button>
         </>
       }
     >
       <label className="fld">
-        Neyin değişmesi gerekiyor?
-        <textarea aria-label="Neyin değişmesi gerekiyor?" required value={reason} onChange={(e) => setReason(e.target.value)} />
+        {t("req.revisePlaceholder")}
+        <textarea aria-label={t("req.revisePlaceholder")} required value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <FilePicker clientId={q.client_id} files={files} onChange={setFiles} onBusy={setUploading} />
     </Dialog>

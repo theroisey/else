@@ -52,7 +52,7 @@ export function PartnerView({ p, own }: { p: PartnerDetail; own: boolean }) {
                   <th>{t("role.client")}</th>
                   <th>{t("service.service")}</th>
                   <th className="num">{t("partner.serviceAmount")}</th>
-                  <th className="num">Pay</th>
+                  <th className="num">{t("partner.shareCol")}</th>
                   <th>{t("common.status")}</th>
                 </tr>
               </thead>
@@ -67,18 +67,18 @@ export function PartnerView({ p, own }: { p: PartnerDetail; own: boolean }) {
                       {formatMinor(s.amount, s.currency)}
                       {s.frequency === "monthly" && <div className="sub">{t("partner.monthlyLower")}</div>}
                     </td>
-                    <td className="num" data-l="Pay">
+                    <td className="num" data-l={t("partner.shareCol")}>
                       <b>{formatMinor(s.partner_share, s.currency)}</b>
                       <div className="sub">%{Math.round((s.partner_share * 100) / s.amount)}</div>
                     </td>
-                    <td data-l={t("common.status")}>{s.former ? <Badge>Devredildi</Badge> : <ServiceBadge status={s.status} />}</td>
+                    <td data-l={t("common.status")}>{s.former ? <Badge>{t("partner.handedOver")}</Badge> : <ServiceBadge status={s.status} />}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </Card>
-        <Card title="Hesap hareketleri">
+        <Card title={t("partner.ledger")}>
           <div className="note ledger-note">
             <Icon icon={faCircleInfo} />
             <span>{t("partner.formula")}</span>

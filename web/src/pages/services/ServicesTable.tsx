@@ -31,7 +31,7 @@ export function ServicesTable({
             {role !== "client" && (
               <>
                 <th>{t("role.partner")}</th>
-                <th className="num">Pay</th>
+                <th className="num">{t("partner.shareCol")}</th>
               </>
             )}
             <th>{t("service.start")}</th>
@@ -66,7 +66,7 @@ export function ServicesTable({
                       <span className="muted">—</span>
                     )}
                   </td>
-                  <td className="num" data-l="Pay">
+                  <td className="num" data-l={t("partner.shareCol")}>
                     {s.current.partner_name ? (
                       formatMinor(s.current.partner_share ?? 0, s.current.currency)
                     ) : (

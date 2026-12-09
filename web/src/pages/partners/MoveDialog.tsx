@@ -80,10 +80,10 @@ export function MoveDialog({ open, partnerId, onClose }: { open: boolean; partne
       />
       <div className="grid2">
         <MoneyField label={t("money.amount")} value={amount} onChange={setAmount} required />
-        <SelectField label="Para birimi" name="cur" value={currency} onChange={setCurrency} options={currencyOptions(SELECTABLE)} />
+        <SelectField label={t("money.currency")} name="cur" value={currency} onChange={setCurrency} options={currencyOptions(SELECTABLE)} />
       </div>
       <TextField label={t("common.date")} type="date" value={date} onChange={setDate} max={todayIso()} />
-      <TextField label="Not" value={note} onChange={setNote} />
+      <TextField label={t("partner.note")} value={note} onChange={setNote} />
     </Dialog>
   );
 }

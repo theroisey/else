@@ -8,6 +8,7 @@ import { TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { todayIso, useErrorToast } from "../common";
 import { AssigneeField, ClientField } from "./fields";
+import { t } from "../../i18n";
 
 /** Demo `A.newTask`. */
 export function NewTaskDialog({ open, me, clientId = "", onClose }: { open: boolean; me: Me; clientId?: string; onClose: () => void }) {
@@ -19,7 +20,7 @@ export function NewTaskDialog({ open, me, clientId = "", onClose }: { open: bool
   const [assignee, setAssignee] = useState(me.id);
   const [due, setDue] = useState(todayIso());
   const [client, setClient] = useState(clientId);
-  const [group, setGroup] = useState("İç işler");
+  const [group, setGroup] = useState("İç işler"); // i18n-data: default group, stored as written
   const freshId = w.fresh;
   useEffect(() => {
     if (open) freshId();
@@ -36,7 +37,7 @@ export function NewTaskDialog({ open, me, clientId = "", onClose }: { open: bool
       });
       setTitle("");
       onClose();
-      toast("Görev eklendi");
+      toast(t("act.task.created"));
     } catch (e) {
       fail(e);
     }
@@ -44,23 +45,23 @@ export function NewTaskDialog({ open, me, clientId = "", onClose }: { open: bool
   return (
     <Dialog
       open={open}
-      title="Yeni görev"
+      title={t("task.new")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="pri" disabled={w.pending || !title.trim()} onClick={submit}>
-            Görevi ekle
+            {t("task.addButton")}
           </Button>
         </>
       }
     >
-      <TextField label="Görev" value={title} onChange={setTitle} required maxLength={200} />
+      <TextField label={t("task.task")} value={title} onChange={setTitle} required maxLength={200} />
       <div className="grid2">
         <AssigneeField me={me} value={assignee} onChange={setAssignee} />
-        <TextField label="Son tarih" type="date" value={due} onChange={setDue} />
+        <TextField label={t("task.due")} type="date" value={due} onChange={setDue} />
         <ClientField value={client} onChange={setClient} />
-        <TextField label="Grup" value={group} onChange={setGroup} list="task-groups" maxLength={80} />
+        <TextField label={t("task.group")} value={group} onChange={setGroup} list="task-groups" maxLength={80} />
       </div>
       <datalist id="task-groups">
         {groups.map((g) => (

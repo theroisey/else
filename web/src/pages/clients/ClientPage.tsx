@@ -94,7 +94,7 @@ export function ClientPage({ me }: { me: Me }) {
               >
                 <CurrencyLines totals={c.overdue} />
               </Kpi>
-              <Kpi label={t("client.activeServices")} sub={`${services.length} hizmetten`} tone="ac">
+              <Kpi label={t("client.activeServices")} sub={t("client.ofServices", { n: services.length })} tone="ac">
                 <div>{services.filter((s) => s.status === "active").length}</div>
               </Kpi>
             </div>

@@ -69,7 +69,7 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
   };
 
   const summary = `${formatMinor(cur.amount, cur.currency)}${s.frequency === "monthly" ? " / ay" : ""}${
-    hasPartner ? ` · ${cur.partner_name} payı ${formatMinor(cur.partner_share ?? 0, cur.currency)}` : ""
+    hasPartner ? ` · ${t("service.partnerShareOf", { name: cur.partner_name ?? "", amount: formatMinor(cur.partner_share ?? 0, cur.currency) })}` : ""
   }`;
   return (
     <Dialog

@@ -4,31 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(process.cwd(), "src");
 /** Files not yet moved to dictionaries; Tasks 3 and 4 empty this list. */
-const PENDING: string[] = [
-  "api/requests.ts",
-  "api/work.ts",
-  "pages/files/FilesPage.tsx",
-  "pages/files/FilesTable.tsx",
-  "pages/requests/DeliverDialog.tsx",
-  "pages/requests/NewRequestDialog.tsx",
-  "pages/requests/RequestPage.tsx",
-  "pages/requests/RequestsPage.tsx",
-  "pages/requests/ReviseDialog.tsx",
-  "pages/requests/Thread.tsx",
-  "pages/requests/TransferDialog.tsx",
-  "pages/requests/labels.tsx",
-  "pages/tasks/ClientTasksTab.tsx",
-  "pages/tasks/NewRecurringDialog.tsx",
-  "pages/tasks/NewReminderDialog.tsx",
-  "pages/tasks/NewTaskDialog.tsx",
-  "pages/tasks/RecurringTable.tsx",
-  "pages/tasks/ReminderRows.tsx",
-  "pages/tasks/TaskRows.tsx",
-  "pages/tasks/TasksPage.tsx",
-  "pages/tasks/fields.tsx",
-  "pages/tasks/rule.ts",
-  "ui/FilePicker.tsx",
-];
+const PENDING: string[] = [];
 
 /** Turkish letters, or one of these Turkish UI words, inside a string literal or JSX text. */
 const TURKISH =
@@ -43,18 +19,39 @@ function files(dir: string): string[] {
 }
 
 /** String literals and JSX text in `src`, with comments removed. */
-export function literals(src: string): string[] {
+function literalsSource(src: string): string {
   // A line marked `// i18n-data` holds stored values, not UI text.
-  const code = src
+  return src
     .split("\n")
     .map((l) => (l.includes("i18n-data") ? "" : l))
     .join("\n")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+}
+
+export function literals(src: string): string[] {
+  const code = literalsSource(src);
   const out: string[] = [];
   for (const m of code.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`|[>}]([^<>{}]+)</g)) {
     const s = m[1] ?? m[2] ?? m[3] ?? m[4] ?? "";
     if (s.trim()) out.push(s);
+  }
+  return out;
+}
+
+/** Words that stay as written in every locale. */
+const BRAND = /^(ROISEY|ELSE|Roisey|Else|PDF|EUR|TRY|RON|USD|GBP)$/;
+
+/** In TSX: JSX text and literal UI attributes, whatever the language. */
+export function uiText(src: string): string[] {
+  const code = literalsSource(src);
+  const out: string[] = [];
+  for (const m of code.matchAll(/(?<!=)[>}]([^<>{}]*)<(?![A-Z]\w*[,>]|\{)/g)) {
+    const s = m[1].trim();
+    if (/\p{L}{2}/u.test(s) && !/[=;()&|]|\b(export|function|const|return|import|type|extends)\b/.test(s) && !BRAND.test(s)) out.push(s);
+  }
+  for (const m of code.matchAll(/\b(?:label|title|hint|placeholder|sub|empty|aria-label|alt|data-l)=\{?"([^"]*\p{L}{2}[^"]*)"/gu)) {
+    if (!BRAND.test(m[1])) out.push(m[1]);
   }
   return out;
 }
@@ -70,6 +67,18 @@ describe("i18n guard", () => {
       const rel = path.relative(SRC, f);
       if (PENDING.includes(rel)) continue;
       for (const s of literals(fs.readFileSync(f, "utf8"))) if (TURKISH.test(s)) found.push(`${rel}: ${s.trim().slice(0, 60)}`);
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("finds UI text in any language", () => {
+    expect(uiText('<b>Revizyon iste</b><X label="Not" />{n} paid<i>{t("k")}</i><b>ELSE</b>')).toEqual(["Revizyon iste", "paid", "Not"]);
+  });
+
+  it("no JSX text or literal UI attribute in TSX", () => {
+    const found: string[] = [];
+    for (const f of files(SRC).filter((f) => f.endsWith(".tsx"))) {
+      for (const s of uiText(fs.readFileSync(f, "utf8"))) found.push(`${path.relative(SRC, f)}: ${s.slice(0, 60)}`);
     }
     expect(found).toEqual([]);
   });
