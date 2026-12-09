@@ -49,3 +49,6 @@ i>.svg-inline--fa{height:1em;vertical-align:-.125em}
 .filters .ftotal .small{font-weight:600}
 .filters .ftotal .sum{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
 .ink{color:var(--ink)}
+.ledger-note{margin:14px 18px}
+.bal-bd{margin-left:6px}
+.paid-toggle{font-weight:600;cursor:pointer}

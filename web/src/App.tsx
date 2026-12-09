@@ -7,6 +7,9 @@ import { ClientPage } from "./pages/clients/ClientPage";
 import { ClientsPage } from "./pages/clients/ClientsPage";
 import { ServicesPage } from "./pages/services/ServicesPage";
 import { ChargesPage } from "./pages/charges/ChargesPage";
+import { ExpensesPage } from "./pages/expenses/ExpensesPage";
+import { AccountPage, PartnerPage } from "./pages/partners/PartnerPage";
+import { PartnersPage } from "./pages/partners/PartnersPage";
 import { Settings } from "./pages/Settings";
 import { items } from "./shell/nav";
 import { Shell } from "./shell/Shell";
@@ -19,6 +22,7 @@ const DETAIL: Record<string, string> = { clients: "clients", partners: "partners
 function content(page: string, id: string | undefined, me: Me, label: string) {
   if (id) {
     if (page === "clients") return <ClientPage me={me} />;
+    if (page === "partners") return <PartnerPage me={me} />;
     return null;
   }
   switch (page) {
@@ -30,6 +34,12 @@ function content(page: string, id: string | undefined, me: Me, label: string) {
       return <ServicesPage me={me} />;
     case "charges":
       return <ChargesPage me={me} />;
+    case "partners":
+      return <PartnersPage me={me} />;
+    case "account":
+      return <AccountPage me={me} />;
+    case "expenses":
+      return <ExpensesPage me={me} />;
     default:
       return <Placeholder title={label} />;
   }
