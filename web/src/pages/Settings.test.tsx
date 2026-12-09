@@ -63,3 +63,24 @@ describe("Settings", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Kaydedilemedi");
   });
 });
+
+describe("Settings profile and language", () => {
+  it("saves the name and the language", async () => {
+    const { meAs, mockApi, renderAt } = await import("../test-utils");
+    const calls = mockApi({
+      "PATCH /api/me": (b: unknown) => ({ status: 200, body: { ...meAs("partner"), ...(b as object) } }),
+      "GET /api/push/key": { key: "k" },
+    });
+    renderAt("/settings", "/settings", <Settings me={meAs("partner")} />);
+    const name = await screen.findByLabelText("Ad soyad");
+    expect(screen.getByLabelText("E-posta")).toBeDisabled();
+    expect(screen.getByText("Giriş kodu bu adrese gelir.")).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: "Ayşe Kaya" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Ayşe Kaya" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dil" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Türkçe", "English", "Română", "Deutsch", "Français"]);
+    fireEvent.click(screen.getByRole("option", { name: "English" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ locale: "en" }));
+  });
+});

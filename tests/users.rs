@@ -409,3 +409,33 @@ async fn patch_without_request_id_stores_no_idempotency_row() {
         0
     );
 }
+
+#[tokio::test]
+async fn me_updates_name() {
+    let t = test_app();
+    let (cookie, csrf, _) = login_as(&t.state, Role::Partner, None).await;
+    exec(&t.state, "DELETE FROM audit").await;
+    let (s, me, _) = req("PATCH", "/api/me")
+        .auth(&cookie, &csrf)
+        .json(json!({"name": "  Ayşe Kaya "}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200, "{me}");
+    assert_eq!(me["name"], "Ayşe Kaya");
+    for bad in ["", "   ", &"x".repeat(101)] {
+        let (s, b, _) = req("PATCH", "/api/me")
+            .auth(&cookie, &csrf)
+            .json(json!({"name": bad}))
+            .send(&t.router)
+            .await;
+        assert_eq!((s.as_u16(), b), (422, json!({"error": "name_required"})));
+    }
+    assert_eq!(
+        scalar(
+            &t.state,
+            "SELECT COUNT(*) FROM audit WHERE action = 'me.updated'"
+        )
+        .await,
+        1
+    );
+}

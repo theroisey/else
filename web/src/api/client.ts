@@ -40,6 +40,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 }
 
 export type Role = "admin" | "partner" | "client";
+export type Locale = "tr" | "en" | "ro" | "de" | "fr";
 export type Theme = "system" | "light" | "dark";
 export type Me = {
   id: string;
@@ -48,7 +49,7 @@ export type Me = {
   role: Role;
   client_id: string | null;
   client_name: string | null;
-  locale: string;
+  locale: Locale;
   theme: Theme;
   csrf: string;
   view_as: null | { id: string; name: string; role: Role; client_id: string | null; client_name: string | null };
