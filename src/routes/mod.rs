@@ -11,4 +11,5 @@ pub mod push;
 pub mod requests;
 pub mod services;
 pub mod settings;
+pub mod tasks;
 pub mod users;

@@ -61,7 +61,11 @@ fn target_partners(
 }
 
 /// `Some(archived)` when the client is visible to the scope.
-fn visible_client(c: &Connection, sc: &Scope, client_id: &str) -> Result<Option<bool>, DbError> {
+pub(crate) fn visible_client(
+    c: &Connection,
+    sc: &Scope,
+    client_id: &str,
+) -> Result<Option<bool>, DbError> {
     Ok(c.query_row(
         &format!(
             "SELECT c.archived_at IS NOT NULL FROM clients c WHERE c.id = :id AND {}",
