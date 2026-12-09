@@ -77,8 +77,11 @@ impl Ctx {
 async fn generation_fills_missed_runs_once() {
     let c = ctx().await;
     let today = today(&c.t.state);
-    let r = c.add(&c.admin, json!({"client_id": "A"})).await;
-    assert_eq!(r["next_date"], json!(today.to_string()));
+    let tomorrow = (today + Days::new(1)).to_string();
+    let r = c
+        .add(&c.admin, json!({"client_id": "A", "start_date": tomorrow}))
+        .await;
+    assert_eq!(r["next_date"], json!(tomorrow));
     let back = (today - Days::new(3)).to_string();
     let id = r["id"].as_str().unwrap().to_owned();
     let set_back = format!("UPDATE recurring_tasks SET next_date = '{back}'");
@@ -203,7 +206,12 @@ async fn create_validates_and_sets_next_date() {
 async fn pause_and_resume_does_not_backfill() {
     let c = ctx().await;
     let today = today(&c.t.state);
-    let r = c.add(&c.admin, json!({})).await;
+    let r = c
+        .add(
+            &c.admin,
+            json!({"start_date": (today + Days::new(1)).to_string()}),
+        )
+        .await;
     let path = format!("/api/recurring/{}/active", r["id"].as_str().unwrap());
     assert_eq!(
         c.post(&c.admin, &path, json!({"active": false})).await.1["active"],
@@ -298,5 +306,80 @@ async fn recurring_visibility() {
             .await
             .0,
         404
+    );
+}
+
+#[tokio::test]
+async fn a_new_rule_due_today_creates_its_task_at_once() {
+    let c = ctx().await;
+    c.add(&c.admin, json!({})).await;
+    assert_eq!(scalar(&c.t.state, "SELECT COUNT(*) FROM tasks").await, 1);
+    assert_eq!(
+        text(&c.t.state, "SELECT next_date FROM recurring_tasks").await,
+        (today(&c.t.state) + Days::new(1)).to_string()
+    );
+    c.add(
+        &c.admin,
+        json!({"start_date": (today(&c.t.state) + Days::new(5)).to_string()}),
+    )
+    .await;
+    assert_eq!(
+        scalar(&c.t.state, "SELECT COUNT(*) FROM tasks").await,
+        1,
+        "a future rule waits"
+    );
+}
+
+#[tokio::test]
+async fn resume_keeps_the_rule_rhythm() {
+    let c = ctx().await;
+    let today = today(&c.t.state);
+    let r = c
+        .add(
+            &c.admin,
+            json!({"interval": 3, "start_date": (today + Days::new(1)).to_string()}),
+        )
+        .await;
+    let path = format!("/api/recurring/{}/active", r["id"].as_str().unwrap());
+    assert_eq!(
+        c.post(&c.admin, &path, json!({"active": false})).await.0,
+        200
+    );
+    let back = format!(
+        "UPDATE recurring_tasks SET next_date = '{}'",
+        today - Days::new(4)
+    );
+    exec(&c.t.state, Box::leak(back.into_boxed_str())).await;
+    let (_, r) = c.post(&c.admin, &path, json!({"active": true})).await;
+    assert_eq!(
+        r["next_date"],
+        json!((today + Days::new(2)).to_string()),
+        "today-4, today-1, today+2"
+    );
+}
+
+#[tokio::test]
+async fn archived_client_rules_generate_nothing_and_do_not_backfill() {
+    let c = ctx().await;
+    let today = today(&c.t.state);
+    c.add(
+        &c.admin,
+        json!({"client_id": "A", "start_date": (today + Days::new(1)).to_string()}),
+    )
+    .await;
+    exec(
+        &c.t.state,
+        "UPDATE clients SET archived_at = '2026-01-01T00:00:00Z' WHERE id = 'A'",
+    )
+    .await;
+    let back = format!(
+        "UPDATE recurring_tasks SET next_date = '{}'",
+        today - Days::new(2)
+    );
+    exec(&c.t.state, Box::leak(back.into_boxed_str())).await;
+    assert_eq!(c.generate(today).await, 0);
+    assert_eq!(
+        text(&c.t.state, "SELECT next_date FROM recurring_tasks").await,
+        (today + Days::new(1)).to_string()
     );
 }

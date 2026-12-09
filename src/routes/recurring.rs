@@ -173,6 +173,8 @@ async fn create(
                 )
                 .map_err(DbError::from)?;
                 audit::record(tx, &actor, "recurring.created", "recurring_task", &id)?;
+                // A rule due today creates today's task now, not at the next hourly run.
+                generate_rules(tx, today, Some(&id)).map_err(ApiError::from)?;
                 load_one(tx, &sc, &id)
             })
         })
@@ -210,7 +212,17 @@ async fn set_active(
                     return Ok(cur);
                 }
                 let next = if body.active {
-                    first_on_or_after(&stored_rule(tx, &id)?, today).to_string()
+                    // Keep the rule's rhythm: step from the stored date past the pause, so an
+                    // every-2-weeks rule stays on its weeks. Occurrences in the pause are skipped.
+                    let rule = stored_rule(tx, &id)?;
+                    let stored = cur["next_date"].as_str().unwrap_or_default();
+                    let mut d = stored
+                        .parse::<NaiveDate>()
+                        .unwrap_or_else(|_| first_on_or_after(&rule, today));
+                    while d < today {
+                        d = advance(&rule, d);
+                    }
+                    d.to_string()
                 } else {
                     cur["next_date"].as_str().unwrap_or_default().to_owned()
                 };
@@ -236,6 +248,16 @@ async fn set_active(
 /// each rule's `next_date` past today. The unique index on `(recurring_id, due_date)` makes a
 /// repeated or racing run create nothing twice. Returns how many tasks it created.
 pub fn generate(tx: &Transaction, today: NaiveDate) -> Result<usize, DbError> {
+    generate_rules(tx, today, None)
+}
+
+/// `generate` for every due rule, or only for `only`. A rule whose client is archived creates
+/// nothing and moves past today, so it does not back-fill if the client returns.
+fn generate_rules(
+    tx: &Transaction,
+    today: NaiveDate,
+    only: Option<&str>,
+) -> Result<usize, DbError> {
     type Due = (
         String,
         String,
@@ -246,14 +268,17 @@ pub fn generate(tx: &Transaction, today: NaiveDate) -> Result<usize, DbError> {
         Option<i64>,
         Option<i64>,
         String,
+        bool,
     );
     let due: Vec<Due> = {
         let mut st = tx.prepare(
-            "SELECT id, title, assignee_id, client_id, freq, interval, weekday, monthday, next_date
-             FROM recurring_tasks INDEXED BY recurring_due
-             WHERE active = 1 AND next_date <= ?1",
+            "SELECT g.id, g.title, g.assignee_id, g.client_id, g.freq, g.interval, g.weekday,
+                    g.monthday, g.next_date, c.archived_at IS NOT NULL
+             FROM recurring_tasks g INDEXED BY recurring_due
+             LEFT JOIN clients c ON c.id = g.client_id
+             WHERE g.active = 1 AND g.next_date <= ?1 AND (?2 IS NULL OR g.id = ?2)",
         )?;
-        st.query_map([today.to_string()], |r| {
+        st.query_map(params![today.to_string(), only], |r| {
             Ok((
                 r.get(0)?,
                 r.get(1)?,
@@ -264,16 +289,22 @@ pub fn generate(tx: &Transaction, today: NaiveDate) -> Result<usize, DbError> {
                 r.get(6)?,
                 r.get(7)?,
                 r.get(8)?,
+                r.get(9)?,
             ))
         })?
         .collect::<rusqlite::Result<_>>()?
     };
     let mut created = 0;
-    for (id, title, assignee, client, f, i, w, m, next) in due {
+    for (id, title, assignee, client, f, i, w, m, next, archived) in due {
         let (Ok(rule), Ok(mut day)) = (rule_of(&f, i, w, m), next.parse::<NaiveDate>()) else {
             tracing::error!(recurring = %id, "invalid stored rule skipped");
             continue;
         };
+        if archived {
+            while day <= today {
+                day = advance(&rule, day);
+            }
+        }
         let mut runs = 0;
         while day <= today && runs < MAX_PER_RUN {
             let task = Uuid::new_v4().to_string();

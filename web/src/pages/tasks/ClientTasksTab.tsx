@@ -15,12 +15,14 @@ export function ClientTasksTab({ me, clientId }: { me: Me; clientId: string }) {
   return (
     <>
       <Card>{tasks && <TaskRows list={tasks} me={me} />}</Card>
-      <p className="below">
-        <Button onClick={() => setAdding(true)}>
-          <Icon icon={faPlus} />
-          Görev ekle
-        </Button>
-      </p>
+      {!me.view_as && (
+        <p className="below">
+          <Button onClick={() => setAdding(true)}>
+            <Icon icon={faPlus} />
+            Görev ekle
+          </Button>
+        </p>
+      )}
       <NewTaskDialog open={adding} me={me} clientId={clientId} onClose={() => setAdding(false)} />
     </>
   );

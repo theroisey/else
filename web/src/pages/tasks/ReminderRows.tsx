@@ -6,11 +6,22 @@ import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { fd, roleOf, short, useErrorToast } from "../common";
 
-/** Local `8 Ara 2026 10:00` for a UTC instant. */
-const when = (at: string) => {
-  const d = new Date(at);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${fd(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** `15 Ara 2026 10:00` for a UTC instant, in the office's timezone (the one it was entered in). */
+const when = (at: string, timeZone?: string) => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(at))
+      .map((p) => [p.type, p.value]),
+  );
+  return `${fd(`${parts.year}-${parts.month}-${parts.day}`)} ${parts.hour}:${parts.minute}`;
 };
 
 /**
@@ -51,7 +62,7 @@ export function ReminderRows({ list, me }: { list: Reminder[]; me: Me }) {
             </div>
           </div>
           <span className={`small nw ${h.fired && !h.done ? "neg" : "muted"}`} style={{ fontWeight: 600 }}>
-            {when(h.at)}
+            {when(h.at, me.timezone)}
           </span>
         </li>
       ))}

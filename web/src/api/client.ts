@@ -54,6 +54,8 @@ export type Me = {
   view_as: null | { id: string; name: string; role: Role; client_id: string | null; client_name: string | null };
   /** Today in APP_TIMEZONE (YYYY-MM-DD). */
   today?: string;
+  /** APP_TIMEZONE, e.g. "Europe/Istanbul": reminder times are shown in it. */
+  timezone?: string;
 };
 
 export async function fetchMe(): Promise<Me | null> {
