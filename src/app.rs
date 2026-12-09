@@ -89,6 +89,7 @@ fn api() -> Router<AppState> {
         .merge(crate::routes::charges::routes())
         .merge(crate::routes::partners::routes())
         .merge(crate::routes::expenses::routes())
+        .merge(crate::routes::files::routes())
 }
 
 const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; \
@@ -142,7 +143,11 @@ pub fn router_with(state: AppState, extra: Router<AppState>) -> Router {
             state.clone(),
             slide_cookie,
         ))
-        .layer(header("content-security-policy", CSP))
+        // File downloads set their own stricter CSP; everything else gets the app's.
+        .layer(SetResponseHeaderLayer::if_not_present(
+            HeaderName::from_static("content-security-policy"),
+            HeaderValue::from_static(CSP),
+        ))
         .layer(header("x-content-type-options", "nosniff"))
         .layer(header("referrer-policy", "same-origin"))
         .with_state(state)

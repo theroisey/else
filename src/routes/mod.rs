@@ -3,6 +3,7 @@ pub mod charges;
 pub mod clients;
 pub mod currencies;
 pub mod expenses;
+pub mod files;
 pub mod me;
 pub mod partners;
 pub mod services;

@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use crate::app::AppState;
 use crate::domain::{charges, clock};
+use crate::files;
 
-/// Generates due charges at startup and then every hour.
+/// Generates due charges and purges stale uploads at startup and then every hour.
 pub fn spawn(state: AppState) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(3600));
@@ -16,6 +17,17 @@ pub fn spawn(state: AppState) {
                 Ok(0) => {}
                 Ok(n) => tracing::info!(charges = n, "generated charges"),
                 Err(e) => tracing::error!(error = %e, "charge generation failed"),
+            }
+            let dir = state.config.data_dir.clone();
+            let cutoff = chrono::Utc::now() - chrono::Duration::hours(24);
+            match state
+                .db
+                .write(move |tx| files::purge_staged(tx, &dir, cutoff))
+                .await
+            {
+                Ok(0) => {}
+                Ok(n) => tracing::info!(files = n, "purged stale uploads"),
+                Err(e) => tracing::error!(error = %e, "upload purge failed"),
             }
         }
     });

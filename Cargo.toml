@@ -15,7 +15,7 @@ name = "else"
 path = "src/main.rs"
 
 [dependencies]
-axum = "0.8"
+axum = { version = "0.8", features = ["multipart"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "io-util", "time", "sync"] }
 tower-http = { version = "0.6", features = ["fs", "set-header"] }
 rusqlite = { version = "=0.40.2", features = ["bundled", "backup"] }
@@ -28,6 +28,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 rand = "0.9"
 base64 = "0.22"
 subtle = "2"
+infer = "0.19"
 lettre = { version = "=0.11.23", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "ring", "rustls-native-certs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
