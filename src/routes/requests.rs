@@ -11,11 +11,12 @@ use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::audit;
-use crate::auth::{Actor, Identity, Writer};
+use crate::auth::{Actor, Identity, Role, Writer};
 use crate::db::DbError;
 use crate::domain::clock::today;
 use crate::domain::requests::{
-    Event, Priority, ReqType, Status, Target, can_handle, requester_side,
+    Event, Priority, ReqType, Status, Target, can_handle, is_closed, requester_side,
+    status_change_allowed,
 };
 use crate::domain::visibility::{Scope, clients_where, requests_where, scope};
 use crate::error::{ApiError, ApiJson};
@@ -26,6 +27,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/requests", post(create).get(list))
         .route("/api/requests/{id}", get(detail))
+        .route("/api/requests/{id}/{action}", post(act))
         .route("/api/request-targets", get(targets))
 }
 
@@ -470,4 +472,301 @@ async fn targets(
         })
         .await?;
     Ok(Json(out))
+}
+
+/// The actor's display name for system lines.
+fn user_name(c: &Connection, id: &str) -> Result<String, DbError> {
+    Ok(c.query_row("SELECT name FROM users WHERE id = ?1", [id], |r| r.get(0))?)
+}
+
+fn set_status(tx: &Transaction, id: &str, status: Status) -> Result<(), DbError> {
+    tx.execute(
+        "UPDATE requests SET status = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?2",
+        params![status.as_str(), id],
+    )?;
+    Ok(())
+}
+
+fn latest_delivery(tx: &Transaction, id: &str, result: &str) -> Result<(), DbError> {
+    tx.execute(
+        "UPDATE request_items SET delivery_result = ?2 WHERE id = (
+             SELECT id FROM request_items WHERE request_id = ?1 AND kind = 'delivery'
+             ORDER BY created_at DESC, rowid DESC LIMIT 1)",
+        params![id, result],
+    )?;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActBody {
+    request_id: Uuid,
+    body: Option<String>,
+    reason: Option<String>,
+    #[serde(default)]
+    file_ids: Vec<String>,
+    status: Option<Status>,
+    #[serde(default, deserialize_with = "double_option")]
+    assignee_id: Option<Option<String>>,
+    partner_id: Option<String>,
+}
+
+/// Tells a missing field (None) from an explicit null (Some(None)).
+fn double_option<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Ok(Some(Option::deserialize(d)?))
+}
+
+const ACTIONS: [(&str, &str); 8] = [
+    ("messages", "request.messages"),
+    ("status", "request.status"),
+    ("assign", "request.assign"),
+    ("handover", "request.handover"),
+    ("deliver", "request.deliver"),
+    ("approve", "request.approve"),
+    ("revise", "request.revise"),
+    ("cancel", "request.cancel"),
+];
+
+async fn act(
+    State(state): State<AppState>,
+    w: Writer,
+    Path((id, action)): Path<(String, String)>,
+    ApiJson(body): ApiJson<ActBody>,
+) -> Result<Json<Value>, ApiError> {
+    let audit_action = ACTIONS
+        .iter()
+        .find(|(a, _)| *a == action)
+        .map(|(_, au)| *au)
+        .ok_or(ApiError::NotFound)?;
+    let actor = w.actor().clone();
+    let today = today(&state.config);
+    let out = state
+        .db
+        .write(move |tx| {
+            idempotency::run(tx, &actor.user_id, body.request_id, |tx| {
+                let sc = scope(&actor);
+                let who = actor.effective();
+                let visible: bool = tx
+                    .query_row(
+                        &format!("SELECT EXISTS (SELECT 1 FROM requests r WHERE r.id = :id AND {})", requests_where(&sc)),
+                        named_params! {":id": id, ":scope": sc.param()},
+                        |r| r.get(0),
+                    )
+                    .map_err(DbError::from)?;
+                let facts = load_facts(tx, &id)?.filter(|_| visible).ok_or(ApiError::NotFound)?;
+                if is_closed(facts.status) {
+                    return Err(ApiError::Conflict("request_closed"));
+                }
+                let handler = can_handle(&who, &facts);
+                let requester = requester_side(&who, &facts);
+                let me = actor.user_id.as_str();
+                let name = user_name(tx, me)?;
+                match action.as_str() {
+                    "messages" => {
+                        let text = body.body.as_deref().unwrap_or("").trim();
+                        if text.is_empty() && body.file_ids.is_empty() {
+                            return Err(ApiError::Invalid("message_empty"));
+                        }
+                        let item = add_item(tx, &id, "message", Some(me), text)?;
+                        attach_files(tx, &actor, &facts.client_id, &item, &body.file_ids)?;
+                        if facts.status == Status::Info && requester {
+                            set_status(tx, &id, Status::Review)?;
+                            system_line(tx, &id, json!({"e": "status", "s": "review"}))?;
+                        }
+                        notify(tx, Event::Message, &id, me)?;
+                    }
+                    "status" => {
+                        if !handler {
+                            return Err(ApiError::Forbidden);
+                        }
+                        let to = body.status.ok_or(ApiError::Invalid("status_invalid"))?;
+                        if !status_change_allowed(facts.status, to) {
+                            return Err(ApiError::Conflict("status_invalid"));
+                        }
+                        set_status(tx, &id, to)?;
+                        system_line(tx, &id, json!({"e": "status", "s": to.as_str()}))?;
+                    }
+                    "assign" => {
+                        if who.role != Role::Admin {
+                            return Err(ApiError::Forbidden);
+                        }
+                        if facts.target != Target::Dev {
+                            return Err(ApiError::Conflict("not_dev"));
+                        }
+                        let assignee = body.assignee_id.clone().ok_or(ApiError::Invalid("assignee_invalid"))?;
+                        match &assignee {
+                            Some(a) => {
+                                let ok: bool = tx
+                                    .query_row(
+                                        "SELECT EXISTS (SELECT 1 FROM users WHERE id = ?1 AND role = 'admin' AND status = 'active')",
+                                        [a],
+                                        |r| r.get(0),
+                                    )
+                                    .map_err(DbError::from)?;
+                                if !ok {
+                                    return Err(ApiError::Invalid("assignee_invalid"));
+                                }
+                                upsert_task(tx, &id, a, today)?;
+                                if facts.status == Status::New {
+                                    set_status(tx, &id, Status::Working)?;
+                                }
+                                let an = user_name(tx, a)?;
+                                tx.execute("UPDATE requests SET assignee_id = ?1 WHERE id = ?2", params![a, id])
+                                    .map_err(DbError::from)?;
+                                system_line(tx, &id, json!({"e": "assigned", "u": an}))?;
+                            }
+                            None => {
+                                tx.execute(
+                                    "DELETE FROM tasks WHERE request_id = ?1 AND done_at IS NULL",
+                                    [&id],
+                                )
+                                .map_err(DbError::from)?;
+                                tx.execute("UPDATE requests SET assignee_id = NULL WHERE id = ?1", [&id])
+                                    .map_err(DbError::from)?;
+                                system_line(tx, &id, json!({"e": "unassigned"}))?;
+                            }
+                        }
+                        notify(tx, Event::Assigned, &id, me)?;
+                    }
+                    "handover" => {
+                        let to = match facts.target {
+                            Target::Dev => {
+                                if who.role != Role::Admin {
+                                    return Err(ApiError::Forbidden);
+                                }
+                                let p = body.partner_id.clone().unwrap_or_default();
+                                let allowed = target_partners(tx, &facts.client_id, today)?;
+                                let Some((_, pname)) = allowed.into_iter().find(|(pid, _)| *pid == p) else {
+                                    return Err(ApiError::Invalid("partner_invalid"));
+                                };
+                                tx.execute(
+                                    "UPDATE requests SET target = 'partner', partner_id = ?1, assignee_id = ?1 WHERE id = ?2",
+                                    params![p, id],
+                                )
+                                .map_err(DbError::from)?;
+                                tx.execute("DELETE FROM tasks WHERE request_id = ?1 AND done_at IS NULL", [&id])
+                                    .map_err(DbError::from)?;
+                                json!({"e": "handover", "to": "partner", "u": pname})
+                            }
+                            Target::Partner => {
+                                if !handler {
+                                    return Err(ApiError::Forbidden);
+                                }
+                                tx.execute(
+                                    "UPDATE requests SET target = 'dev', partner_id = NULL, assignee_id = NULL WHERE id = ?1",
+                                    [&id],
+                                )
+                                .map_err(DbError::from)?;
+                                json!({"e": "handover", "to": "dev", "u": name})
+                            }
+                        };
+                        set_status(tx, &id, Status::New)?;
+                        system_line(tx, &id, to)?;
+                        notify(tx, Event::Created, &id, me)?;
+                    }
+                    "deliver" => {
+                        if !handler {
+                            return Err(ApiError::Forbidden);
+                        }
+                        if facts.status == Status::Approval {
+                            return Err(ApiError::Conflict("already_in_approval"));
+                        }
+                        let text = body.body.as_deref().unwrap_or("").trim();
+                        if text.is_empty() {
+                            return Err(ApiError::Invalid("body_required"));
+                        }
+                        let item = add_item(tx, &id, "delivery", Some(me), text)?;
+                        attach_files(tx, &actor, &facts.client_id, &item, &body.file_ids)?;
+                        set_status(tx, &id, Status::Approval)?;
+                        notify(tx, Event::Delivered, &id, me)?;
+                    }
+                    "approve" => {
+                        if !requester {
+                            return Err(ApiError::Forbidden);
+                        }
+                        if facts.status != Status::Approval {
+                            return Err(ApiError::Conflict("not_in_approval"));
+                        }
+                        latest_delivery(tx, &id, "approved")?;
+                        set_status(tx, &id, Status::Done)?;
+                        tx.execute(
+                            "UPDATE tasks SET done_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                             WHERE request_id = ?1 AND done_at IS NULL",
+                            [&id],
+                        )
+                        .map_err(DbError::from)?;
+                        system_line(tx, &id, json!({"e": "approved", "u": name}))?;
+                        notify(tx, Event::Approved, &id, me)?;
+                    }
+                    "revise" => {
+                        if !requester {
+                            return Err(ApiError::Forbidden);
+                        }
+                        if facts.status != Status::Approval {
+                            return Err(ApiError::Conflict("not_in_approval"));
+                        }
+                        let reason = body.reason.as_deref().unwrap_or("").trim();
+                        if reason.is_empty() {
+                            return Err(ApiError::Invalid("reason_required"));
+                        }
+                        latest_delivery(tx, &id, "revision")?;
+                        let item = add_item(tx, &id, "message", Some(me), reason)?;
+                        attach_files(tx, &actor, &facts.client_id, &item, &body.file_ids)?;
+                        system_line(tx, &id, json!({"e": "revision"}))?;
+                        set_status(tx, &id, Status::Working)?;
+                        notify(tx, Event::Revision, &id, me)?;
+                    }
+                    _ => {
+                        if !(handler || requester) {
+                            return Err(ApiError::Forbidden);
+                        }
+                        set_status(tx, &id, Status::Cancelled)?;
+                        system_line(tx, &id, json!({"e": "cancelled", "u": name}))?;
+                    }
+                }
+                audit::record(tx, &actor, audit_action, "request", &id)?;
+                load_request(tx, &sc, &who, &id)
+            })
+        })
+        .await?;
+    Ok(Json(out))
+}
+
+/// Creates or updates the open task linked to a dev request.
+fn upsert_task(
+    tx: &Transaction,
+    request_id: &str,
+    assignee: &str,
+    today: NaiveDate,
+) -> Result<(), DbError> {
+    let (title, client_id, client_name): (String, String, String) = tx.query_row(
+        "SELECT r.title, r.client_id, c.name FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.id = ?1",
+        [request_id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    let due = (today + chrono::Days::new(2)).to_string();
+    let group = format!("{client_name} · talepler");
+    let n = tx.execute(
+        "UPDATE tasks SET assignee_id = ?2, title = ?3, due_date = ?4
+         WHERE request_id = ?1 AND done_at IS NULL",
+        params![request_id, assignee, title, due],
+    )?;
+    if n == 0 {
+        tx.execute(
+            "INSERT INTO tasks(id, title, client_id, assignee_id, due_date, group_name, request_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                Uuid::new_v4().to_string(),
+                title,
+                client_id,
+                assignee,
+                due,
+                group,
+                request_id
+            ],
+        )?;
+    }
+    Ok(())
 }
