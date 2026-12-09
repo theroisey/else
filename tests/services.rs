@@ -351,3 +351,36 @@ async fn replaced_partner_never_sees_the_new_partners_terms() {
     );
     assert_eq!(detail["current"]["partner_id"], Value::Null);
 }
+
+#[tokio::test]
+async fn price_change_keeps_a_disabled_partner_already_on_the_service() {
+    let c = ctx().await;
+    let id = c
+        .create(json!({"partner_id": c.partner, "partner_share": 3000}))
+        .await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    exec(
+        &c.t.state,
+        "UPDATE users SET status = 'disabled' WHERE role = 'partner'",
+    )
+    .await;
+    let from = (month_start(c.today()) + Months::new(1)).to_string();
+    let (s, b) = c
+        .post(
+            &format!("/api/services/{id}/terms"),
+            json!({"effective_from": from, "amount": 12000}),
+        )
+        .await;
+    assert_eq!(s, 200, "{b}");
+    let other = insert_user(&c.t.state, "d@x.test", Role::Partner, None, "disabled").await;
+    let from = (month_start(c.today()) + Months::new(2)).to_string();
+    let (s, b) = c
+        .post(
+            &format!("/api/services/{id}/terms"),
+            json!({"effective_from": from, "amount": 12000, "partner_id": other, "partner_share": 1}),
+        )
+        .await;
+    assert_eq!((s, b), (422, json!({"error": "partner_invalid"})));
+}

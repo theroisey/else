@@ -1,6 +1,7 @@
 import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 import type { PartnerDetail } from "../../api/money";
 import { formatMinor } from "../../money";
+import { Badge } from "../../ui/Badge";
 import { Icon } from "../../ui/Icon";
 import { Kpi } from "../../ui/Kpi";
 import { Card, fd, ServiceBadge, short } from "../common";
@@ -62,7 +63,7 @@ export function PartnerView({ p, own }: { p: PartnerDetail; own: boolean }) {
                       <div className="sub">%{Math.round((s.partner_share * 100) / s.amount)}</div>
                     </td>
                     <td data-l="Durum">
-                      <ServiceBadge status={s.status} />
+                      {s.former ? <Badge>Devredildi</Badge> : <ServiceBadge status={s.status} />}
                     </td>
                   </tr>
                 ))}

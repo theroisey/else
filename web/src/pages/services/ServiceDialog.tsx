@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { faCircleExclamation, faCircleInfo, faPause, faPlay } from "@fortawesome/free-solid-svg-icons";
 import { useService, useWrite, type Service } from "../../api/money";
-import { exponentOf, formatMinor, parseMinor } from "../../money";
+import { exponentOf, formatMinor, parseMinor, parseShare } from "../../money";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { MoneyField, TextField } from "../../ui/Form";
@@ -20,13 +20,15 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
   const [from, setFrom] = useState(addMonths(todayIso(), 1));
   const [share, setShare] = useState("");
   const fresh = price.fresh;
+  const freshStatus = status.fresh;
   useEffect(() => {
     if (id) {
       fresh();
+      freshStatus();
       setAmount("");
       setShare("");
     }
-  }, [id, fresh]);
+  }, [id, fresh, freshStatus]);
   if (!s) return <Dialog open={false} title="" onClose={onClose}>{null}</Dialog>;
   const cur = s.current;
   const exp = exponentOf(cur.currency);
@@ -35,7 +37,7 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
   const savePrice = async () => {
     const a = parseMinor(amount, exp);
     if (a == null) return toast("Yeni tutarı yazın", faCircleExclamation);
-    const sh = hasPartner && share.trim() ? parseMinor(share, exp) : undefined;
+    const sh = hasPartner && share.trim() ? parseShare(share, exp) : undefined;
     if (sh === null || (sh !== undefined && sh > a)) return toast("Pay, tutarı aşamaz", faCircleExclamation);
     try {
       await price.run(`/api/services/${s.id}/terms`, {
@@ -50,8 +52,8 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
     }
   };
   const setStatus = async (next: "active" | "paused" | "ended", text: string) => {
+    if (status.pending) return;
     try {
-      status.fresh();
       await status.run(`/api/services/${s.id}/status`, { status: next });
       onClose();
       toast(text, next === "paused" ? faPause : next === "active" ? faPlay : undefined);
@@ -72,17 +74,17 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
         <>
           {s.status === "active" && (
             <>
-              <Button variant="ghost" className="danger" onClick={() => setStatus("ended", "Hizmet sonlandırıldı")}>
+              <Button variant="ghost" className="danger" disabled={status.pending} onClick={() => setStatus("ended", "Hizmet sonlandırıldı")}>
                 Sonlandır
               </Button>
-              <Button onClick={() => setStatus("paused", "Hizmet duraklatıldı; yeni borç oluşmayacak")}>
+              <Button disabled={status.pending} onClick={() => setStatus("paused", "Hizmet duraklatıldı; yeni borç oluşmayacak")}>
                 <Icon icon={faPause} />
                 Duraklat
               </Button>
             </>
           )}
           {s.status === "paused" && (
-            <Button onClick={() => setStatus("active", "Hizmet devam ediyor")}>
+            <Button disabled={status.pending} onClick={() => setStatus("active", "Hizmet devam ediyor")}>
               <Icon icon={faPlay} />
               Devam ettir
             </Button>

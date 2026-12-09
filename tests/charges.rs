@@ -405,3 +405,58 @@ async fn view_as_cannot_pay() {
     assert_eq!(s, 200);
     assert_eq!(c.pay(&ch, 1).await, (403, json!({"error": "read_only"})));
 }
+
+#[tokio::test]
+async fn refund_cannot_predate_its_payment() {
+    let c = ctx().await;
+    let ch = insert_charge(&c.t.state, "A", 10000, "EUR", &c.day(-10), None).await;
+    let (s, b) = c
+        .post(
+            &format!("/api/charges/{ch}/payments"),
+            json!({"paid_on": c.day(-2), "amount": 5000}),
+        )
+        .await;
+    assert_eq!(s, 200, "{b}");
+    let pid = c.get(&format!("/api/charges/{ch}")).await["entries"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let path = format!("/api/payments/{pid}/refunds");
+    assert_eq!(
+        c.post(
+            &path,
+            json!({"refunded_on": c.day(-5), "amount": 100, "reason": "x"})
+        )
+        .await,
+        (422, json!({"error": "refund_before_payment"}))
+    );
+    let (s, b) = c
+        .post(
+            &path,
+            json!({"refunded_on": c.day(-2), "amount": 100, "reason": "x"}),
+        )
+        .await;
+    assert_eq!(s, 200, "{b}");
+}
+
+#[tokio::test]
+async fn amounts_above_safe_integer_are_422() {
+    let c = ctx().await;
+    let too_big = 9_007_199_254_740_992_i64;
+    assert_eq!(
+        c.post("/api/charges", json!({"client_id": "A", "description": "x", "amount": too_big, "currency": "EUR", "due_date": c.day(0)})).await,
+        (422, json!({"error": "amount_invalid"}))
+    );
+    assert_eq!(
+        c.post("/api/services", json!({"client_id": "A", "name": "x", "frequency": "once", "start_date": c.day(5), "amount": too_big, "currency": "EUR"})).await,
+        (422, json!({"error": "amount_invalid"}))
+    );
+    assert_eq!(
+        c.post("/api/expenses", json!({"title": "x", "category": "Diğer", "client_id": null, "amount": too_big, "currency": "EUR", "expense_date": c.day(0), "paid": false})).await,
+        (422, json!({"error": "amount_invalid"}))
+    );
+    let (s, b) = c
+        .post("/api/charges", json!({"client_id": "A", "description": "x", "amount": too_big - 1, "currency": "EUR", "due_date": c.day(0)}))
+        .await;
+    assert_eq!(s, 200, "{b}");
+}

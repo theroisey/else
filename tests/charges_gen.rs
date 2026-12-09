@@ -239,3 +239,24 @@ async fn partner_terms_are_copied() {
         1
     );
 }
+
+#[tokio::test]
+async fn archived_client_accrues_no_charges() {
+    let t = setup().await;
+    let s = insert_service(
+        &t.state,
+        "A",
+        "monthly",
+        "2026-09-01",
+        &[("2026-09-01", 10000, "EUR", None, 0)],
+    )
+    .await;
+    run(&t, "2026-10-20").await;
+    exec(
+        &t.state,
+        "UPDATE clients SET archived_at = '2026-10-21T00:00:00Z' WHERE id = 'A'",
+    )
+    .await;
+    assert_eq!(run(&t, "2026-12-09").await, 0);
+    assert_eq!(periods(&charges_of(&t, &s).await), ["2026-09", "2026-10"]);
+}

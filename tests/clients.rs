@@ -183,3 +183,41 @@ async fn currencies_list_marks_selectable() {
         .unwrap();
     assert_eq!(eur["selectable"], true);
 }
+
+#[tokio::test]
+async fn archive_and_restore_audit_only_real_changes_and_restore_skips_archived_months() {
+    let t = test_app();
+    insert_client(&t.state, "A", "Alfa").await;
+    let (cookie, csrf) = admin(&t).await;
+    let svc = insert_service(
+        &t.state,
+        "A",
+        "monthly",
+        "2026-01-01",
+        &[("2026-01-01", 10000, "EUR", None, 0)],
+    )
+    .await;
+    exec(
+        &t.state,
+        "UPDATE services SET generated_through = '2026-02'",
+    )
+    .await;
+    for archived in [true, true, false, false] {
+        let (s, b, _) = req("PATCH", "/api/clients/A")
+            .auth(&cookie, &csrf)
+            .json(json!({"request_id": rid(), "archived": archived}))
+            .send(&t.router)
+            .await;
+        assert_eq!(s, 200, "{b}");
+    }
+    assert_eq!(
+        text(&t.state, "SELECT group_concat(action, ',') FROM (SELECT action FROM audit WHERE entity = 'client' ORDER BY id)").await,
+        "client.archived,client.restored"
+    );
+    let current = today(&t.state).format("%Y-%m").to_string();
+    assert_eq!(
+        text(&t.state, "SELECT generated_through FROM services").await,
+        current,
+        "restore does not bill the archived months ({svc})"
+    );
+}

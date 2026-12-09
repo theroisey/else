@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { faCircleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { useClients, usePartners, useWrite, type Service } from "../../api/money";
-import { exponentOf, parseMinor, SELECTABLE } from "../../money";
+import { exponentOf, parseMinor, parseShare, SELECTABLE } from "../../money";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { Choice, currencyOptions, MoneyField, SelectField, TextField } from "../../ui/Form";
@@ -33,7 +33,7 @@ export function NewServiceDialog({ open, onClose, clientId }: { open: boolean; o
   const submit = async () => {
     const exp = exponentOf(currency);
     const a = parseMinor(amount, exp);
-    const sh = share.trim() ? parseMinor(share, exp) : 0n;
+    const sh = parseShare(share, exp);
     if (!name.trim()) return toast("Hizmet adını yazın", faCircleExclamation);
     if (a == null) return toast("Tutarı kontrol edin", faCircleExclamation);
     if (sh == null || sh > a) return toast("Ortağın payı hizmet tutarını aşamaz", faCircleExclamation);

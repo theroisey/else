@@ -9,6 +9,10 @@ export class ApiError extends Error {
   }
 }
 
+// The server's date in APP_TIMEZONE, from /api/me; date defaults and limits follow it.
+let today: string | null = null;
+export const serverToday = () => today;
+
 // CSRF token lives in memory only; it is never written to storage.
 let csrf: string | null = null;
 export function setCsrf(value: string | null) {
@@ -47,12 +51,15 @@ export type Me = {
   theme: Theme;
   csrf: string;
   view_as: null | { id: string; name: string; role: Role; client_id: string | null; client_name: string | null };
+  /** Today in APP_TIMEZONE (YYYY-MM-DD). */
+  today?: string;
 };
 
 export async function fetchMe(): Promise<Me | null> {
   try {
     const me = await api<Me>("GET", "/api/me");
     setCsrf(me.csrf);
+    today = me.today ?? null;
     return me;
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {

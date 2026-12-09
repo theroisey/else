@@ -80,14 +80,24 @@ pub struct Total {
     pub amount: i64,
 }
 
-/// Sums per currency, drops zero totals, sorts by currency code.
-pub fn totals<I: IntoIterator<Item = (String, i64)>>(items: I) -> Vec<Total> {
+/// Largest amount a write accepts: 2^53 − 1 minor units, exact in every JSON client.
+pub const MAX_AMOUNT: i64 = 9_007_199_254_740_991;
+
+/// True for an amount a money write may store: positive and at most `MAX_AMOUNT`.
+pub fn valid_amount(amount: i64) -> bool {
+    (1..=MAX_AMOUNT).contains(&amount)
+}
+
+/// Sums per currency, drops zero totals, sorts by currency code. Overflow is an error, never a wrap.
+pub fn totals<I: IntoIterator<Item = (String, i64)>>(items: I) -> Result<Vec<Total>, MoneyError> {
     let mut map: BTreeMap<String, i64> = BTreeMap::new();
     for (currency, amount) in items {
-        *map.entry(currency).or_default() += amount;
+        let e = map.entry(currency).or_default();
+        *e = e.checked_add(amount).ok_or(MoneyError::Overflow)?;
     }
-    map.into_iter()
+    Ok(map
+        .into_iter()
         .filter(|(_, a)| *a != 0)
         .map(|(currency, amount)| Total { currency, amount })
-        .collect()
+        .collect())
 }

@@ -14,7 +14,7 @@ use crate::audit;
 use crate::auth::{Actor, Writer};
 use crate::db::DbError;
 use crate::domain::clock::today;
-use crate::domain::money::totals;
+use crate::domain::money::{totals, valid_amount};
 use crate::domain::visibility::{Scope, scope};
 use crate::error::{ApiError, ApiJson};
 use crate::idempotency;
@@ -99,8 +99,8 @@ async fn list(
                     .is_some_and(|d| d.starts_with(&month))
             })
             .map(pick),
-    );
-    let unpaid_total = totals(rows.iter().filter(|v| v["paid"] == false).map(pick));
+    )?;
+    let unpaid_total = totals(rows.iter().filter(|v| v["paid"] == false).map(pick))?;
     Ok(Json(
         json!({"rows": rows, "month_total": month_total, "unpaid_total": unpaid_total}),
     ))
@@ -135,7 +135,7 @@ async fn create(
     if category.is_empty() {
         return Err(ApiError::Invalid("category_required"));
     }
-    if body.amount <= 0 {
+    if !valid_amount(body.amount) {
         return Err(ApiError::Invalid("amount_invalid"));
     }
     require_selectable(&body.currency)?;

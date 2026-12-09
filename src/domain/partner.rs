@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 
 use crate::db::DbError;
-use crate::domain::money::partner_earning;
+use crate::domain::money::{MoneyError, partner_earning};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -154,25 +154,31 @@ pub fn ledger(conn: &Connection, partner_id: &str) -> Result<Vec<LedgerLine>, Db
 }
 
 /// Balance per currency: earning − paid out + paid in. Currencies with no activity are dropped.
-pub fn balances(lines: &[LedgerLine]) -> Vec<Balance> {
+pub fn balances(lines: &[LedgerLine]) -> Result<Vec<Balance>, MoneyError> {
+    let add = |a: i64, b: i64| a.checked_add(b).ok_or(MoneyError::Overflow);
     let mut map: BTreeMap<&str, (i64, i64, i64)> = BTreeMap::new();
     for l in lines {
         let e = map.entry(&l.currency).or_default();
-        e.0 += l.earning;
+        e.0 = add(e.0, l.earning)?;
         if l.moved > 0 {
-            e.1 += l.moved;
+            e.1 = add(e.1, l.moved)?;
         } else {
-            e.2 -= l.moved;
+            e.2 = add(e.2, l.moved.checked_neg().ok_or(MoneyError::Overflow)?)?;
         }
     }
     map.into_iter()
         .filter(|(_, v)| *v != (0, 0, 0))
-        .map(|(c, (earning, paid_out, paid_in))| Balance {
-            currency: c.to_owned(),
-            earning,
-            paid_out,
-            paid_in,
-            balance: earning - paid_out + paid_in,
+        .map(|(c, (earning, paid_out, paid_in))| {
+            Ok(Balance {
+                currency: c.to_owned(),
+                earning,
+                paid_out,
+                paid_in,
+                balance: add(
+                    earning.checked_sub(paid_out).ok_or(MoneyError::Overflow)?,
+                    paid_in,
+                )?,
+            })
         })
         .collect()
 }

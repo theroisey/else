@@ -42,6 +42,13 @@ export function parseMinor(input: string, exponent: number): bigint | null {
   return minor;
 }
 
+/** An optional amount such as a partner share: empty or zero is 0, otherwise `parseMinor`. */
+export function parseShare(input: string, exponent: number): bigint | null {
+  const digits = input.replace(/[\s.,]/g, "");
+  if (!digits || /^0+$/.test(digits)) return 0n;
+  return parseMinor(input, exponent);
+}
+
 function decimal(minor: number | bigint, exponent: number): { sign: string; whole: string; frac: string } {
   const m = BigInt(minor);
   const abs = m < 0n ? -m : m;

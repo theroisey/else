@@ -3,7 +3,7 @@
 use axum::extract::{Path, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use rusqlite::{Connection, named_params};
+use rusqlite::{Connection, named_params, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -12,6 +12,7 @@ use crate::app::AppState;
 use crate::audit;
 use crate::auth::{Actor, Writer};
 use crate::db::DbError;
+use crate::domain::charges::period;
 use crate::domain::clock::today;
 use crate::domain::money::totals;
 use crate::domain::visibility::{Scope, charges_where, clients_where, require_admin, scope};
@@ -68,12 +69,12 @@ fn load(
                 },
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        let open = totals(rows.iter().map(|(cur, a, _)| (cur.clone(), *a)));
+        let open = totals(rows.iter().map(|(cur, a, _)| (cur.clone(), *a)))?;
         let overdue = totals(
             rows.iter()
                 .filter(|r| r.2)
                 .map(|(cur, a, _)| (cur.clone(), *a)),
-        );
+        )?;
         out.push(json!({
             "id": cid, "name": name, "archived": archived,
             "open": open, "overdue": overdue, "open_requests": 0,
@@ -168,7 +169,8 @@ async fn update(
     require_admin(w.actor())?;
     let actor = w.actor().clone();
     let name = body.name.as_deref().map(clean_name).transpose()?;
-    let today = today(&state.config).to_string();
+    let today_date = today(&state.config);
+    let today = today_date.to_string();
     let out = state
         .db
         .write(move |tx| {
@@ -188,18 +190,36 @@ async fn update(
                 }
                 match body.archived {
                     Some(true) => {
-                        tx.execute(
-                            "UPDATE clients SET archived_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-                             WHERE id = ?1 AND archived_at IS NULL",
-                            [&id],
-                        )
-                        .map_err(DbError::from)?;
-                        audit::record(tx, &actor, "client.archived", "client", &id)?;
+                        let changed = tx
+                            .execute(
+                                "UPDATE clients SET archived_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                                 WHERE id = ?1 AND archived_at IS NULL",
+                                [&id],
+                            )
+                            .map_err(DbError::from)?;
+                        if changed > 0 {
+                            audit::record(tx, &actor, "client.archived", "client", &id)?;
+                        }
                     }
                     Some(false) => {
-                        tx.execute("UPDATE clients SET archived_at = NULL WHERE id = ?1", [&id])
+                        let changed = tx
+                            .execute(
+                                "UPDATE clients SET archived_at = NULL
+                                 WHERE id = ?1 AND archived_at IS NOT NULL",
+                                [&id],
+                            )
                             .map_err(DbError::from)?;
-                        audit::record(tx, &actor, "client.restored", "client", &id)?;
+                        if changed > 0 {
+                            // Archived months are never billed afterwards, like a paused service.
+                            tx.execute(
+                                "UPDATE services SET generated_through =
+                                     MAX(COALESCE(generated_through, ''), ?2)
+                                 WHERE client_id = ?1 AND frequency = 'monthly' AND status = 'active'",
+                                params![id, period(today_date)],
+                            )
+                            .map_err(DbError::from)?;
+                            audit::record(tx, &actor, "client.restored", "client", &id)?;
+                        }
                     }
                     None => {}
                 }
