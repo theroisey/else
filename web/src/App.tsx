@@ -12,18 +12,20 @@ import { AccountPage, PartnerPage } from "./pages/partners/PartnerPage";
 import { PartnersPage } from "./pages/partners/PartnersPage";
 import { Settings } from "./pages/Settings";
 import { RequestsPage } from "./pages/requests/RequestsPage";
+import { RequestPage } from "./pages/requests/RequestPage";
 import { items } from "./shell/nav";
 import { Shell } from "./shell/Shell";
 import { useSplash } from "./shell/Splash";
 import { applyTheme, watchSystemTheme } from "./theme";
 
 /** Detail routes and the nav entry they belong to. */
-const DETAIL: Record<string, string> = { clients: "clients", partners: "partners" };
+const DETAIL: Record<string, string> = { clients: "clients", partners: "partners", requests: "requests" };
 
 function content(page: string, id: string | undefined, me: Me, label: string) {
   if (id) {
     if (page === "clients") return <ClientPage me={me} />;
     if (page === "partners") return <PartnerPage me={me} />;
+    if (page === "requests") return <RequestPage me={me} />;
     return null;
   }
   switch (page) {

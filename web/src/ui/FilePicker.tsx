@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import {
   faCircleExclamation,
+  faPaperclip,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { MAX_FILE, uploadFile, type FileMeta } from "../api/requests";
@@ -20,7 +21,9 @@ export function FilePicker({
   onChange,
   onBusy,
   hint,
+  compact = false,
 }: {
+  compact?: boolean;
   clientId: string;
   files: FileMeta[];
   onChange: (files: FileMeta[]) => void;
@@ -54,37 +57,61 @@ export function FilePicker({
       }
     }
   };
+  const chips = files.length > 0 && (
+    <div className="files">
+      {files.map((f) => (
+        <span key={f.id} className="file-wrap">
+          <FileChip file={f} link={false} />
+          <button
+            type="button"
+            className="file-x"
+            aria-label={`${f.name} kaldır`}
+            onClick={() => onChange(files.filter((x) => x.id !== f.id))}
+          >
+            <Icon icon={faXmark} />
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+  const input = (
+    <input
+      id={id}
+      type="file"
+      multiple
+      hidden={compact}
+      aria-label="Dosya ekle"
+      onChange={(e) => {
+        void pick(e.target.files);
+        e.target.value = "";
+      }}
+    />
+  );
+  if (compact) {
+    // The compose box's ghost button (demo `.compose .cr`).
+    return (
+      <>
+        <label className="btn sm ghost" style={{ cursor: "pointer" }}>
+          <Icon icon={faPaperclip} />
+          <span>
+            {busy
+              ? "Yükleniyor…"
+              : files.length
+                ? `${files.length} dosya`
+                : "Dosya ekle"}
+          </span>
+          {input}
+        </label>
+        {chips}
+      </>
+    );
+  }
   return (
     <div className="fld">
       <label htmlFor={id}>{busy ? "Dosyalar · yükleniyor…" : "Dosyalar"}</label>
-      <input
-        id={id}
-        type="file"
-        multiple
-        aria-label="Dosya ekle"
-        onChange={(e) => {
-          void pick(e.target.files);
-          e.target.value = "";
-        }}
-      />
+      {input}
       {hint && <span className="h">{hint}</span>}
-      {files.length > 0 && (
-        <div className="files">
-          {files.map((f) => (
-            <span key={f.id} className="file-wrap">
-              <FileChip file={f} link={false} />
-              <button
-                type="button"
-                className="file-x"
-                aria-label={`${f.name} kaldır`}
-                onClick={() => onChange(files.filter((x) => x.id !== f.id))}
-              >
-                <Icon icon={faXmark} />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+      {chips}
     </div>
   );
 }

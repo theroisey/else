@@ -176,3 +176,19 @@ export const fileSize = (n: number) =>
   n > 1048576
     ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB`
     : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+export type UserRow = {
+  id: string;
+  name: string;
+  role: "admin" | "partner" | "client";
+  status: string;
+};
+/** Active admins, for the assignee select (admin only). */
+export const useAdmins = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["users"],
+    queryFn: () => api<UserRow[]>("GET", "/api/users"),
+    enabled,
+    select: (list) =>
+      list.filter((u) => u.role === "admin" && u.status === "active"),
+  });
