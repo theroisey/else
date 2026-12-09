@@ -12,6 +12,7 @@ pub mod push;
 pub mod recurring;
 pub mod reminders;
 pub mod requests;
+pub mod search;
 pub mod services;
 pub mod settings;
 pub mod tasks;
