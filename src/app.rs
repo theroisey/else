@@ -16,6 +16,9 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub mailer: Arc<dyn Mailer>,
     pub mail_health: Arc<MailHealth>,
+    pub push: Arc<dyn crate::push::PushSender>,
+    /// Wakes the push worker after a write that created notifications.
+    pub push_wake: Arc<tokio::sync::Notify>,
 }
 
 /// Login-code delivery health: consecutive failures and sends still in flight.
@@ -63,12 +66,19 @@ impl MailHealth {
 }
 
 impl AppState {
-    pub fn new(db: Db, config: Config, mailer: Arc<dyn Mailer>) -> Self {
+    pub fn new(
+        db: Db,
+        config: Config,
+        mailer: Arc<dyn Mailer>,
+        push: Arc<dyn crate::push::PushSender>,
+    ) -> Self {
         Self {
             db,
             config: Arc::new(config),
             mailer,
             mail_health: Arc::default(),
+            push,
+            push_wake: Arc::default(),
         }
     }
 }
@@ -93,6 +103,7 @@ fn api() -> Router<AppState> {
         .merge(crate::routes::notifications::routes())
         .merge(crate::routes::requests::routes())
         .merge(crate::routes::settings::routes())
+        .merge(crate::routes::push::routes())
 }
 
 const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; \

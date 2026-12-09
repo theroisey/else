@@ -333,6 +333,7 @@ async fn create(
             })
         })
         .await?;
+    state.push_wake.notify_one();
     Ok(Json(out))
 }
 
@@ -731,6 +732,7 @@ async fn act(
             })
         })
         .await?;
+    state.push_wake.notify_one();
     Ok(Json(out))
 }
 

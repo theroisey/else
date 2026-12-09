@@ -14,6 +14,7 @@ use roisey_else::auth::mailer::{MailError, Mailer};
 use roisey_else::auth::session;
 use roisey_else::config::Config;
 use roisey_else::db::{Db, DbError};
+use roisey_else::push::{PushFuture, PushOutcome, PushSender, Subscription};
 use serde_json::Value;
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -41,10 +42,36 @@ impl Mailer for MemoryMailer {
     }
 }
 
+/// Records pushes instead of sending them; endpoints in `gone` answer Gone.
+#[derive(Default)]
+pub struct FakePush {
+    pub sent: Mutex<Vec<(String, Vec<u8>)>>,
+    pub gone: Mutex<Vec<String>>,
+}
+
+impl PushSender for FakePush {
+    fn public_key(&self) -> &str {
+        "BFakeKey"
+    }
+    fn send<'a>(&'a self, sub: &'a Subscription, payload: &'a [u8]) -> PushFuture<'a> {
+        let outcome = if self.gone.lock().unwrap().contains(&sub.endpoint) {
+            PushOutcome::Gone
+        } else {
+            self.sent
+                .lock()
+                .unwrap()
+                .push((sub.endpoint.clone(), payload.to_vec()));
+            PushOutcome::Sent
+        };
+        Box::pin(async move { outcome })
+    }
+}
+
 pub struct TestApp {
     pub router: Router,
     pub state: AppState,
     pub mailer: Arc<MemoryMailer>,
+    pub push: Arc<FakePush>,
     pub dir: TempDir,
 }
 
@@ -74,11 +101,13 @@ pub fn test_app_with_mailer(extra: Router<AppState>, custom: Arc<dyn Mailer>) ->
     .unwrap();
     let db = Db::open(&dir.path().join("else.db")).unwrap();
     let mailer = Arc::new(MemoryMailer::default());
-    let state = AppState::new(db, config, custom);
+    let push = Arc::new(FakePush::default());
+    let state = AppState::new(db, config, custom, push.clone());
     TestApp {
         router: router_with(state.clone(), extra),
         state,
         mailer,
+        push,
         dir,
     }
 }
