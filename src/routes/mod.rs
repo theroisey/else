@@ -1,3 +1,5 @@
 pub mod auth;
+pub mod clients;
+pub mod currencies;
 pub mod me;
 pub mod users;

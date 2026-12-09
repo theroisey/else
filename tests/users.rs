@@ -4,10 +4,6 @@ use roisey_else::auth::Role;
 use serde_json::{Value, json};
 use support::*;
 
-fn rid() -> String {
-    uuid::Uuid::new_v4().to_string()
-}
-
 async fn invite(t: &TestApp, cookie: &str, csrf: &str, body: Value) -> (u16, Value) {
     let mut body = body;
     body["request_id"] = json!(rid());

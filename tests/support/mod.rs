@@ -260,3 +260,120 @@ impl Req {
         (parts.status, json, Response::from_parts(parts, ()))
     }
 }
+
+/// Today in the test config timezone.
+pub fn today(state: &AppState) -> chrono::NaiveDate {
+    roisey_else::domain::clock::today(&state.config)
+}
+
+/// A service term for `insert_service`: (effective_from, amount, currency, partner, share).
+pub type TermSpec<'a> = (&'a str, i64, &'a str, Option<&'a str>, i64);
+
+/// Inserts a service and its terms directly (no charge generation). Returns its id.
+pub async fn insert_service(
+    state: &AppState,
+    client_id: &str,
+    frequency: &str,
+    start: &str,
+    terms: &[TermSpec<'_>],
+) -> String {
+    let (client_id, frequency, start) =
+        (client_id.to_owned(), frequency.to_owned(), start.to_owned());
+    let terms: Vec<(String, i64, String, Option<String>, i64)> = terms
+        .iter()
+        .map(|t| {
+            (
+                t.0.to_owned(),
+                t.1,
+                t.2.to_owned(),
+                t.3.map(str::to_owned),
+                t.4,
+            )
+        })
+        .collect();
+    state
+        .db
+        .write(move |tx| {
+            let id = uuid::Uuid::new_v4().to_string();
+            tx.execute(
+                "INSERT INTO services(id, client_id, name, frequency, start_date) VALUES (?1, ?2, 'Hizmet', ?3, ?4)",
+                rusqlite::params![id, client_id, frequency, start],
+            )?;
+            for (from, amount, cur, partner, share) in terms {
+                tx.execute(
+                    "INSERT INTO service_terms(id, service_id, effective_from, amount, currency, partner_id, partner_share)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    rusqlite::params![uuid::Uuid::new_v4().to_string(), id, from, amount, cur, partner, share],
+                )?;
+            }
+            Ok::<_, DbError>(id)
+        })
+        .await
+        .unwrap()
+}
+
+/// Inserts a manual-style charge directly. Returns its id.
+pub async fn insert_charge(
+    state: &AppState,
+    client_id: &str,
+    amount: i64,
+    currency: &str,
+    due: &str,
+    partner: Option<(&str, i64)>,
+) -> String {
+    let (client_id, currency, due) = (client_id.to_owned(), currency.to_owned(), due.to_owned());
+    let partner = partner.map(|(p, s)| (p.to_owned(), s));
+    state
+        .db
+        .write(move |tx| {
+            let id = uuid::Uuid::new_v4().to_string();
+            let (pid, share) = match partner {
+                Some((p, s)) => (Some(p), s),
+                None => (None, 0),
+            };
+            tx.execute(
+                "INSERT INTO charges(id, client_id, description, due_date, amount, currency, partner_id, partner_share)
+                 VALUES (?1, ?2, 'Borç', ?3, ?4, ?5, ?6, ?7)",
+                rusqlite::params![id, client_id, due, amount, currency, pid, share],
+            )?;
+            Ok::<_, DbError>(id)
+        })
+        .await
+        .unwrap()
+}
+
+/// Inserts a payment directly. Returns its id.
+pub async fn insert_payment(
+    state: &AppState,
+    charge_id: &str,
+    amount: i64,
+    paid_on: &str,
+) -> String {
+    let (charge_id, paid_on) = (charge_id.to_owned(), paid_on.to_owned());
+    state
+        .db
+        .write(move |tx| {
+            let id = uuid::Uuid::new_v4().to_string();
+            tx.execute(
+                "INSERT INTO payments(id, charge_id, paid_on, amount) VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![id, charge_id, paid_on, amount],
+            )?;
+            Ok::<_, DbError>(id)
+        })
+        .await
+        .unwrap()
+}
+
+/// A fresh request id.
+pub fn rid() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
+/// Runs a text SQL query (test inspection only).
+pub async fn text(state: &AppState, sql: &'static str) -> String {
+    state
+        .db
+        .read(move |c| Ok::<_, DbError>(c.query_row(sql, [], |r| r.get(0))?))
+        .await
+        .unwrap()
+}
