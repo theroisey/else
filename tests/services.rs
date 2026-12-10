@@ -384,3 +384,81 @@ async fn price_change_keeps_a_disabled_partner_already_on_the_service() {
         .await;
     assert_eq!((s, b), (422, json!({"error": "partner_invalid"})));
 }
+
+#[tokio::test]
+async fn admin_renames_a_service_and_only_new_charges_use_the_name() {
+    let c = ctx().await;
+    let id = c.create(json!({})).await["id"].as_str().unwrap().to_owned();
+    let issued = text(&c.t.state, "SELECT description FROM charges").await;
+    assert!(issued.contains("Reklam yönetimi"), "{issued}");
+
+    let rid_once = rid();
+    let rename = |rid_v: String| {
+        req("POST", &format!("/api/services/{id}/name"))
+            .auth(&c.cookie, &c.csrf)
+            .json(json!({"request_id": rid_v, "name": "  Sosyal medya yönetimi  "}))
+            .send(&c.t.router)
+    };
+    let (s, b, _) = rename(rid_once.clone()).await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["name"], "Sosyal medya yönetimi");
+    // Same request id: same answer, no second audit row.
+    let (s, _, _) = rename(rid_once).await;
+    assert_eq!(s, 200);
+    assert_eq!(
+        c.get(&format!("/api/services/{id}")).await["name"],
+        "Sosyal medya yönetimi"
+    );
+    assert_eq!(
+        scalar(
+            &c.t.state,
+            "SELECT COUNT(*) FROM audit WHERE action = 'service.renamed'"
+        )
+        .await,
+        1
+    );
+    // The charge already issued keeps the name it was issued with.
+    assert_eq!(
+        text(&c.t.state, "SELECT description FROM charges").await,
+        issued
+    );
+    // The next month's charge carries the new name.
+    let later = month_start(c.today()) + Months::new(1);
+    c.t.state
+        .db
+        .write(move |tx| generate(tx, later))
+        .await
+        .unwrap();
+    let newest = text(
+        &c.t.state,
+        "SELECT description FROM charges ORDER BY period DESC LIMIT 1",
+    )
+    .await;
+    assert!(newest.contains("Sosyal medya yönetimi"), "{newest}");
+}
+
+#[tokio::test]
+async fn rename_rejects_blank_or_long_names_and_non_admins() {
+    let c = ctx().await;
+    let id = c.create(json!({})).await["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/services/{id}/name");
+    let (s, b) = c.post(&path, json!({"name": "   "})).await;
+    assert_eq!((s, b["error"].clone()), (422, json!("name_required")));
+    let (s, b) = c.post(&path, json!({"name": "x".repeat(101)})).await;
+    assert_eq!((s, b["error"].clone()), (422, json!("name_too_long")));
+    let (s, _) = c
+        .post("/api/services/nope/name", json!({"name": "Yeni"}))
+        .await;
+    assert_eq!(s, 404);
+    let (pc, pcsrf, _) = login_as(&c.t.state, Role::Partner, None).await;
+    let (s, _, _) = req("POST", &path)
+        .auth(&pc, &pcsrf)
+        .json(json!({"request_id": rid(), "name": "Yeni"}))
+        .send(&c.t.router)
+        .await;
+    assert_eq!(s, 403);
+    assert_eq!(
+        c.get(&format!("/api/services/{id}")).await["name"],
+        "Reklam yönetimi"
+    );
+}

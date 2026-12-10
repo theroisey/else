@@ -39,6 +39,7 @@ export const ACTIONS: Record<string, Key> = {
   "service.created": "act.service.created",
   "service.ended": "act.service.ended",
   "service.paused": "act.service.paused",
+  "service.renamed": "act.service.renamed",
   "service.price_changed": "act.service.price_changed",
   "service.resumed": "act.service.resumed",
   "settings.updated": "act.settings.updated",
