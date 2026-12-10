@@ -7,7 +7,8 @@ changes it. Keep that file untouched as the archive.
 ## 1. Make a clean copy of the backup
 
 The import opens the legacy file as immutable, which ignores a `-wal` file. If a
-`-wal` file with data sits next to the backup, the import refuses with `source_has_wal`.
+`-wal` file with data sits next to the backup, the import refuses with `source_has_wal`. A
+hot `-journal` file gets the same treatment, with `source_has_journal`.
 Make a single-file copy first:
 
 ```sh
@@ -31,7 +32,7 @@ The command prints counts and the report path only. Exit codes:
 |---|---|
 | 0 | Clean report. Listed exceptions may still need a decision (below). |
 | 1 | At least one check differs. Do not go live. |
-| 2 | Refused or rolled back (usage, `source_has_wal`, `target_not_empty`, an invariant). Nothing was imported. |
+| 2 | Refused or rolled back (usage, `source_has_wal`, `source_has_journal`, `target_not_empty`, an invariant). Nothing was imported. |
 
 The target must be empty, so a second run needs a new `--data` directory. Delete the
 scratch directories when you are done; they contain customer data.
@@ -52,6 +53,11 @@ The report sits in the `--data` directory. It also goes, row by row, into the
     `roisey_to_partner` move of that amount.
 - **Expense exceptions:** partially paid expenses. They are imported as unpaid, and the
   paid part is shown here.
+- **Catch-up billing on first start:**
+  - Legacy billing was manual, so an active monthly service can be months behind.
+  - On first start, the new system bills every listed month, each due on the 1st and
+    already overdue.
+  - Pause any service that should not be billed this way before you start the app.
 - **Placeholder emails:** legacy partners had no email address. Under Users, use
   "Change email" on each invited partner before they sign in.
 - **Client contacts:** legacy contacts are not imported. Invite the ones who need
@@ -75,5 +81,6 @@ When a dry run is clean and every exception has a decision:
 2. Run the import with `--data /data`.
 3. Run `docker compose up -d`.
 
-Monthly services continue from the month after their last legacy period. Paused and
-ended services do not bill.
+Monthly services continue from the month after their last legacy period. A one-time
+service that was never billed in legacy is billed on its start date. Paused and ended
+services do not bill.

@@ -238,6 +238,7 @@ async fn update(
                         .map_err(DbError::from)?;
                 }
                 let mut action = "user.updated";
+                let mut email_only = false;
                 if let Some(e) = &email {
                     if current != "invited" {
                         return Err(ApiError::Invalid("email_locked"));
@@ -254,7 +255,15 @@ async fn update(
                     }
                     tx.execute("UPDATE users SET email = ?1 WHERE id = ?2", params![e, id])
                         .map_err(DbError::from)?;
-                    action = "user.email";
+                    // A code sent to the old address must not sign in to this account.
+                    tx.execute(
+                        "UPDATE otp_challenges SET consumed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                         WHERE user_id = ?1 AND consumed_at IS NULL",
+                        [&id],
+                    )
+                    .map_err(DbError::from)?;
+                    audit::record(tx, &actor, "user.email", "user", &id)?;
+                    email_only = name.is_none() && body.status.is_none();
                 }
                 match body.status {
                     Some(StatusIn::Disabled) if current != "disabled" => {
@@ -275,7 +284,9 @@ async fn update(
                     }
                     _ => {}
                 }
-                audit::record(tx, &actor, action, "user", &id)?;
+                if !email_only {
+                    audit::record(tx, &actor, action, "user", &id)?;
+                }
                 load_user(tx, &id)?.ok_or(ApiError::Internal)
             };
             // A plain update is naturally idempotent; store a response only when the

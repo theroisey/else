@@ -30,6 +30,7 @@ const MUST_BE_EMPTY: [&str; 7] = [
 #[derive(Debug)]
 pub enum ImportError {
     SourceHasWal,
+    SourceHasJournal,
     SourceOpen(String),
     TargetNotEmpty,
     /// The legacy data breaks a rule the import relies on; nothing was written.
@@ -44,6 +45,10 @@ impl fmt::Display for ImportError {
             ImportError::SourceHasWal => write!(
                 f,
                 "source_has_wal: the legacy database has a non-empty -wal file; make a clean copy with `sqlite3 old.db \".backup clean.db\"`"
+            ),
+            ImportError::SourceHasJournal => write!(
+                f,
+                "source_has_journal: the legacy database has a hot -journal file; make a clean copy with `sqlite3 old.db \".backup clean.db\"`"
             ),
             ImportError::SourceOpen(e) => write!(f, "source_open: {e}"),
             ImportError::TargetNotEmpty => write!(
@@ -112,19 +117,44 @@ pub fn instant(s: &str) -> String {
     }
 }
 
-/// A legacy instant with milliseconds kept (`…:07.123Z`), for thread order.
+/// A legacy instant with exactly three fractional digits (`…:07.123Z`), so text order
+/// is time order.
 pub fn instant_ms(s: &str) -> String {
-    match s.find('.') {
-        Some(i) => format!("{}Z", &s[..(i + 4).min(s.len() - 1)]),
-        None => s.trim_end_matches('Z').to_owned() + ".000Z",
+    let s = s.trim_end_matches('Z');
+    let (head, frac) = s.split_once('.').unwrap_or((s, ""));
+    let frac: String = frac.chars().chain(std::iter::repeat('0')).take(3).collect();
+    format!("{head}.{frac}Z")
+}
+
+/// A path as the file part of an SQLite URI: `%`, `?` and `#` would otherwise end the
+/// name or start the query, and the `mode=ro&immutable=1` guarantee would be lost.
+fn uri_path(path: &Path) -> String {
+    let mut out = String::new();
+    for ch in path.to_string_lossy().chars() {
+        match ch {
+            '%' => out.push_str("%25"),
+            '?' => out.push_str("%3f"),
+            '#' => out.push_str("%23"),
+            c => out.push(c),
+        }
     }
+    out
+}
+
+/// True when `<from><suffix>` exists and is not empty.
+fn has_sidecar(from: &Path, suffix: &str) -> bool {
+    let mut p = from.as_os_str().to_owned();
+    p.push(suffix);
+    std::fs::metadata(PathBuf::from(p)).is_ok_and(|m| m.len() > 0)
 }
 
 fn open_source(from: &Path) -> Result<Connection, ImportError> {
-    let mut wal = from.as_os_str().to_owned();
-    wal.push("-wal");
-    if std::fs::metadata(PathBuf::from(wal)).is_ok_and(|m| m.len() > 0) {
+    // `immutable=1` ignores both sidecars, so rows still in them would be missed.
+    if has_sidecar(from, "-wal") {
         return Err(ImportError::SourceHasWal);
+    }
+    if has_sidecar(from, "-journal") {
+        return Err(ImportError::SourceHasJournal);
     }
     if !from.is_file() {
         return Err(ImportError::SourceOpen(format!(
@@ -132,7 +162,7 @@ fn open_source(from: &Path) -> Result<Connection, ImportError> {
             from.display()
         )));
     }
-    let uri = format!("file:{}?mode=ro&immutable=1", from.display());
+    let uri = format!("file:{}?mode=ro&immutable=1", uri_path(from));
     let src = Connection::open_with_flags(
         uri,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,

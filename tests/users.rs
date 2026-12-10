@@ -588,3 +588,54 @@ async fn email_taken_and_locked_after_activation() {
         (422, json!({"error": "email_locked"}))
     );
 }
+
+#[tokio::test]
+async fn email_change_voids_pending_codes() {
+    let t = test_app();
+    let (cookie, csrf, _) = login_as(&t.state, Role::Admin, None).await;
+    let (_, p) = invite(
+        &t,
+        &cookie,
+        &csrf,
+        json!({"name": "Tuna", "email": "typo@x.test", "role": "partner"}),
+    )
+    .await;
+    let id = p["id"].as_str().unwrap().to_owned();
+    let (s, _, _) = req("POST", "/api/auth/code")
+        .header("origin", ORIGIN)
+        .json(json!({"email": "typo@x.test"}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200);
+    let code = t.mailer.wait_for(1).await[0].1.clone();
+    let (s, b, _) = req("PATCH", &format!("/api/users/{id}"))
+        .auth(&cookie, &csrf)
+        .json(json!({"request_id": rid(), "email": "tuna@real.test", "status": "disabled"}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200, "{b}");
+    // Both changes are audited.
+    assert_eq!(
+        scalar(
+            &t.state,
+            "SELECT COUNT(*) FROM audit WHERE action IN ('user.email', 'user.disabled')"
+        )
+        .await,
+        2
+    );
+    // Re-enable: the person is invited again, but the old code stays void.
+    let (s, _, _) = req("PATCH", &format!("/api/users/{id}"))
+        .auth(&cookie, &csrf)
+        .json(json!({"request_id": rid(), "status": "active"}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200);
+    for email in ["typo@x.test", "tuna@real.test"] {
+        let (s, _, _) = req("POST", "/api/auth/verify")
+            .header("origin", ORIGIN)
+            .json(json!({"email": email, "code": code}))
+            .send(&t.router)
+            .await;
+        assert_ne!(s, 200, "old code must not sign in via {email}");
+    }
+}

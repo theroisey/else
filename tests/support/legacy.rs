@@ -24,6 +24,8 @@ pub const AG_PROP: &str = "leg-ag-prop";
 pub const AG_CONTRACT: &str = "leg-ag-contract";
 pub const AG_SOLO: &str = "leg-ag-solo";
 pub const AG_ONCE: &str = "leg-ag-once";
+/// One-time agreement not billed yet: legacy turns a billed one `expired`.
+pub const AG_ONCE_NEW: &str = "leg-ag-once-new";
 
 /// Collections. `K_P*` belong to `AG_PROP`, `K_C` to `AG_CONTRACT`, `K_S*` to `AG_SOLO`,
 /// `K_O` to `AG_ONCE`; `K_M` and `K_I` are manual.
@@ -723,6 +725,35 @@ fn money(c: &Connection) {
         "2026-02-15",
         "2026-02-15",
         false,
+    );
+
+    // Logo package: one-time, still active, so not billed yet.
+    agreement(
+        c,
+        AG_ONCE_NEW,
+        VEGA,
+        "Logo package",
+        "other",
+        "once",
+        "2027-01-05",
+        None,
+        5,
+        "2027-01-05",
+        "active",
+    );
+    version(
+        c,
+        "leg-v6",
+        AG_ONCE_NEW,
+        VEGA,
+        1,
+        50000,
+        "TRY",
+        50000,
+        None,
+        "roise",
+        "proportional",
+        "2027-01-05",
     );
 
     // Manual collections: one cancelled, one with an interleaved refund.

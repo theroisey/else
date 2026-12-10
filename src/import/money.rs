@@ -22,22 +22,35 @@ fn date(s: &str) -> Result<NaiveDate, ImportError> {
         .map_err(|_| ImportError::Invariant(format!("bad date {s}")))
 }
 
-/// Last period the generator must treat as handled, so it neither repeats nor backfills.
+/// Last period the generator must treat as handled, so it never bills a legacy period
+/// twice. A one-time service without a legacy period was never billed (legacy turns a
+/// billed one `expired`), so it stays open for the generator.
 fn generated_through(
     frequency: &str,
     start: &str,
     next: &str,
     latest: Option<String>,
-) -> Result<String, ImportError> {
+) -> Result<Option<String>, ImportError> {
     if frequency == "once" {
-        return Ok(start[..7].to_owned());
+        return Ok(latest.map(|_| start[..7].to_owned()));
     }
     let before_next = date(next)?
         .checked_sub_months(Months::new(1))
         .ok_or_else(|| ImportError::Invariant(format!("bad next_date {next}")))?
         .format("%Y-%m")
         .to_string();
-    Ok(latest.map_or(before_next.clone(), |l| l.max(before_next)))
+    Ok(Some(
+        latest.map_or(before_next.clone(), |l| l.max(before_next)),
+    ))
+}
+
+/// `YYYY-MM` of the month after `period`.
+fn next_period(period: &str) -> Result<String, ImportError> {
+    Ok(date(&format!("{period}-01"))?
+        .checked_add_months(Months::new(1))
+        .ok_or_else(|| ImportError::Invariant(format!("bad period {period}")))?
+        .format("%Y-%m")
+        .to_string())
 }
 
 fn services(ctx: &mut Ctx) -> Result<(), ImportError> {
@@ -65,6 +78,36 @@ fn services(ctx: &mut Ctx) -> Result<(), ImportError> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for (id, client, title, freq, start, end, st, next, created, latest) in &rows {
         let through = generated_through(freq, start, next, latest.clone())?;
+        // Legacy billing was manual, so `next_date` can lie months back: the generator
+        // will bill every month from there to now on first start. The operator decides.
+        if st == "active" && freq == "monthly" {
+            let today = chrono::Utc::now()
+                .with_timezone(&ctx.tz)
+                .format("%Y-%m")
+                .to_string();
+            if let Some(t) = &through {
+                let from = next_period(t)?;
+                if from <= today {
+                    let client_name: String = ctx.src.query_row(
+                        "SELECT CASE WHEN legal_name <> '' THEN legal_name ELSE name END FROM clients WHERE id = ?1",
+                        [client],
+                        |r| r.get(0),
+                    )?;
+                    let span = if from == today {
+                        from
+                    } else {
+                        format!("{from} to {today}")
+                    };
+                    ctx.report.note(
+                        "Catch-up billing on first start",
+                        format!(
+                            "{client_name} · {}: {span}, due on the 1st of each month; pause the service first if this is wrong",
+                            title.trim()
+                        ),
+                    );
+                }
+            }
+        }
         ctx.tx.execute(
             "INSERT INTO services(id, client_id, name, frequency, start_date, end_date, status, created_at, generated_through)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
@@ -212,7 +255,7 @@ fn charges(ctx: &mut Ctx) -> Result<(), ImportError> {
         };
         if share < 0 || (c.partner.is_none() && share != 0) {
             return Err(ImportError::Invariant(format!(
-                "collection {}: partner share {share}",
+                "collection {}: amount and terms leave no valid partner share",
                 c.id
             )));
         }

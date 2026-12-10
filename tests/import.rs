@@ -105,6 +105,14 @@ fn instant_drops_microseconds() {
         "2026-03-04T05:06:07.123Z"
     );
     assert_eq!(instant("2026-03-04T05:06:07Z"), "2026-03-04T05:06:07Z");
+    assert_eq!(
+        instant_ms("2026-03-04T05:06:07.1Z"),
+        "2026-03-04T05:06:07.100Z"
+    );
+    assert_eq!(
+        instant_ms("2026-03-04T05:06:07Z"),
+        "2026-03-04T05:06:07.000Z"
+    );
 }
 
 fn text(c: &Connection, sql: &str, id: &str) -> Option<String> {
@@ -213,6 +221,8 @@ fn money_maps_with_legacy_order() {
     assert_eq!(svc(legacy::AG_CONTRACT).2.as_deref(), Some("2026-02"));
     assert_eq!(svc(legacy::AG_SOLO).1, "ended");
     assert_eq!(svc(legacy::AG_ONCE).2.as_deref(), Some("2026-02"));
+    // Not billed in legacy: the generator must still bill it on its start date.
+    assert_eq!(svc(legacy::AG_ONCE_NEW).2, None);
     let terms: Vec<(String, i64, String, Option<String>, i64)> = db
         .prepare("SELECT effective_from, amount, currency, partner_id, partner_share FROM service_terms WHERE service_id=?1 ORDER BY effective_from")
         .unwrap()
@@ -323,6 +333,15 @@ fn money_maps_with_legacy_order() {
     assert_eq!(moves[0].3.as_deref(), Some("TR-001"));
 
     let md = report(&data);
+    let catch_up = section(&md, "Catch-up billing on first start");
+    assert!(
+        catch_up.contains("Vega Ltd · Ads management: 2026-04"),
+        "{catch_up}"
+    );
+    assert!(
+        !catch_up.contains("Consulting retainer") && !catch_up.contains("Hosting"),
+        "{catch_up}"
+    );
     assert!(section(&md, "Unknown collector").contains("Ads management 2026-02"));
     assert!(section(&md, "Due date filled").contains("Ads management 2026-02"));
 }
@@ -726,4 +745,61 @@ fn cli_end_to_end() {
         roisey_else::domain::charges::generate(&tx, april).unwrap(),
         1
     );
+    // The unbilled one-time service bills on its start date.
+    let start = chrono::NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+    roisey_else::domain::charges::generate(&tx, start).unwrap();
+    let once: i64 = tx
+        .query_row(
+            "SELECT count(*) FROM charges WHERE service_id = ?1",
+            [legacy::AG_ONCE_NEW],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(once, 1);
+}
+
+#[test]
+fn refuses_source_with_hot_journal() {
+    let (dir, src) = fixture();
+    std::fs::write(dir.path().join("legacy.db-journal"), [0u8]).unwrap();
+    let err = import::run(&src, &dir.path().join("data"), TZ).unwrap_err();
+    assert!(matches!(err, ImportError::SourceHasJournal), "{err}");
+}
+
+#[test]
+fn source_path_with_uri_characters_opens_read_only() {
+    let dir = TempDir::new().unwrap();
+    let odd = dir.path().join("a#b?c%d");
+    std::fs::create_dir(&odd).unwrap();
+    let src = odd.join("legacy.db");
+    build_legacy(&src);
+    let before = file_sha(&src);
+    let summary = import::run(&src, &dir.path().join("data"), TZ).unwrap();
+    assert_eq!(summary.differences, 0);
+    assert_eq!(file_sha(&src), before);
+}
+
+#[test]
+fn invariant_errors_carry_no_amounts() {
+    let (dir, src) = fixture();
+    let c = legacy::legacy_conn(&src);
+    // A billed collection larger than its terms would give a negative partner share.
+    for t in [
+        "period_terms_match",
+        "collections_amount",
+        "period_collection_locked",
+    ] {
+        c.execute_batch(&format!("DROP TRIGGER {t}")).unwrap();
+    }
+    c.execute(
+        "UPDATE collections SET amount_minor = 12345 WHERE id = ?1",
+        [legacy::K_O],
+    )
+    .unwrap();
+    drop(c);
+    let err = import::run(&src, &dir.path().join("data"), TZ)
+        .unwrap_err()
+        .to_string();
+    assert!(err.starts_with("invariant:"), "{err}");
+    assert!(!err.contains("12345") && !err.contains("287655"), "{err}");
 }

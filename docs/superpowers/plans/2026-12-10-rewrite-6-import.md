@@ -413,3 +413,11 @@ These are fixed here, and each one shows up as a report line.
 - **The `C-partner-refund` case** is collection `K_P3`: partner-collected 80000, reversed 40000, settled 15000 back. Every amount in the fixture is in `tests/support/legacy.rs`.
 - **Task order:** Task 7 (requests) was built before Task 6 (work), because tasks reference requests.
 - **The email edit dialog** mounts only while editing. `Dialog` always renders its children, so a mounted-but-closed dialog would duplicate the field label on the page.
+- **Fixes from the final review:**
+  - A one-time service with no legacy period keeps `generated_through` NULL, so the generator still bills it.
+  - The new section "Catch-up billing on first start" lists every active monthly service that the generator will backfill.
+  - Changing the email voids pending login codes, and is audited as its own `user.email` row.
+  - A hot `-journal` file is refused, like `-wal`.
+  - The source path is escaped for the SQLite URI.
+  - Invariant errors carry no amounts.
+  - `instant_ms` pads short fractions.
