@@ -1,4 +1,5 @@
 //! Legacy import (spec §12): mapping, guards and the zero-difference report.
+#![allow(clippy::type_complexity)]
 
 mod support;
 
@@ -496,4 +497,107 @@ fn bad_evidence_sha_rolls_back_everything() {
     let db = Connection::open(data.join("else.db")).unwrap();
     assert_eq!(count(&db, "SELECT count(*) FROM users"), 0);
     assert_eq!(files_under(&data.join("files")), 0);
+}
+
+#[test]
+fn work_maps() {
+    let (_dir, data, _s, db) = imported();
+    let task = |id: &str| -> (
+        String,
+        Option<String>,
+        Option<String>,
+        String,
+        Option<String>,
+        Option<String>,
+    ) {
+        db.query_row(
+            "SELECT assignee_id, due_date, done_at, group_name, request_id, client_id FROM tasks WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        task(legacy::T_DONE).2.as_deref(),
+        Some("2026-02-10T09:00:00Z")
+    );
+    let open = task(legacy::T_OPEN);
+    assert_eq!(
+        (open.1.as_deref(), open.2, open.3.as_str()),
+        (Some("2026-03-02"), None, "")
+    );
+    assert_eq!(open.5.as_deref(), Some(legacy::VEGA));
+    assert_eq!(
+        count(&db, "SELECT count(*) FROM tasks WHERE id='leg-task-cancel'"),
+        0
+    );
+    assert_eq!(task(legacy::T_UNASSIGNED).0, legacy::ADA);
+    assert_eq!(task(legacy::T_LINKED).3, "Spring launch");
+    assert_eq!(task(legacy::T_REQ).4.as_deref(), Some(legacy::R1));
+
+    let rem = |id: &str| -> Option<(String, String, Option<String>, Option<String>)> {
+        db.query_row(
+            "SELECT text, at, done_at, fired_at FROM reminders WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .ok()
+    };
+    let past = rem("leg-rem-past").unwrap();
+    assert_eq!(
+        (past.0.as_str(), past.1.as_str()),
+        ("Call the printer", "2026-01-05T09:00:00Z")
+    );
+    assert!(past.3.is_some());
+    assert_eq!(rem("leg-rem-future").unwrap().3, None);
+    assert_eq!(
+        rem("leg-rem-done").unwrap().2.as_deref(),
+        Some("2026-01-06T10:00:00Z")
+    );
+    assert!(rem("leg-rem-dismissed").is_none());
+
+    let rt = |id: &str| -> Option<(String, String, i64, Option<i64>, Option<i64>, String, i64)> {
+        db.query_row(
+            "SELECT title, freq, interval, weekday, monthday, next_date, active FROM recurring_tasks WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+        )
+        .ok()
+    };
+    assert_eq!(
+        rt("leg-rt-weekly").unwrap(),
+        (
+            "Weekly client report".into(),
+            "weekly".into(),
+            2,
+            Some(3),
+            None,
+            "2026-03-11".into(),
+            1
+        )
+    );
+    assert_eq!(
+        rt("leg-rt-monthly").unwrap(),
+        (
+            "Monthly backup check".into(),
+            "monthly".into(),
+            1,
+            None,
+            Some(15),
+            "2026-04-15".into(),
+            0
+        )
+    );
+    assert!(rt("leg-rt-cancel").is_none());
+
+    let md = report(&data);
+    assert!(section(&md, "Assignee filled").contains("Find a printer"));
+    let skipped = section(&md, "Skipped");
+    for title in [
+        "Task \"Old idea\"",
+        "Reminder \"Old note\"",
+        "Recurring task \"Daily standup\": cancelled",
+    ] {
+        assert!(skipped.contains(title), "{title} missing from {skipped}");
+    }
 }

@@ -91,7 +91,6 @@ pub struct Summary {
     pub counts: Vec<(&'static str, usize)>,
 }
 
-#[allow(dead_code)] // TEMP: read by the mappers of Tasks 3–7
 pub(crate) struct Ctx<'a> {
     pub src: &'a Connection,
     pub tx: &'a Transaction<'a>,
