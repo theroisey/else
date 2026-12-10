@@ -274,17 +274,17 @@ pub(crate) fn import_requests(ctx: &mut Ctx) -> Result<(), ImportError> {
                 evidence(
                     ctx,
                     "request_id = ?1 AND delivery_id IS NULL",
-                    &r.id,
+                    Some(&r.id),
                     Some(&id),
                 )?;
             }
             if let Some(d) = delivery {
-                evidence(ctx, "delivery_id = ?1", &d, Some(&id))?;
+                evidence(ctx, "delivery_id = ?1", Some(&d), Some(&id))?;
             }
             n_items += 1;
         }
     }
-    evidence(ctx, "request_id IS NULL AND ?1 = ?1", "", None)?;
+    evidence(ctx, "request_id IS NULL", None, None)?;
     ctx.counts.push(("requests", requests.len()));
     ctx.counts.push(("request items", n_items));
     let files: i64 = ctx
@@ -294,15 +294,20 @@ pub(crate) fn import_requests(ctx: &mut Ctx) -> Result<(), ImportError> {
     Ok(())
 }
 
-/// Stores the evidence matching `filter` (bound to `key`) and links it to `item`.
-fn evidence(ctx: &mut Ctx, filter: &str, key: &str, item: Option<&str>) -> Result<(), ImportError> {
+/// Stores the evidence matching `filter` (`?1` bound to `key`, if any) and links it to `item`.
+fn evidence(
+    ctx: &mut Ctx,
+    filter: &str,
+    key: Option<&str>,
+    item: Option<&str>,
+) -> Result<(), ImportError> {
     let rows = ctx
         .src
         .prepare(&format!(
             "SELECT id, client_id, uploaded_by, filename, mime, size, sha256, content, created_at
              FROM request_evidence WHERE {filter} ORDER BY created_at, id"
         ))?
-        .query_map([key], |r| {
+        .query_map(rusqlite::params_from_iter(key), |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
