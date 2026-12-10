@@ -595,4 +595,8 @@ export const fr: Record<Key, string> = {
   "notif.assigned": "Assigné à vous",
   "notif.handover": "Transféré",
   "notif.empty": "Aucune notification.",
+  "service.saveName": "Enregistrer le nom",
+  "service.nameSaved": "Nom du service enregistré",
+  "service.nameNote": "Les créances déjà émises gardent l’ancien nom ; les nouvelles portent le nouveau.",
+  "act.service.renamed": "Service renommé",
 };

@@ -595,4 +595,8 @@ export const de: Record<Key, string> = {
   "notif.assigned": "Ihnen zugewiesen",
   "notif.handover": "Übergeben",
   "notif.empty": "Keine Benachrichtigungen.",
+  "service.saveName": "Namen speichern",
+  "service.nameSaved": "Name der Leistung gespeichert",
+  "service.nameNote": "Bereits erstellte Forderungen behalten den alten Namen; neue tragen den neuen.",
+  "act.service.renamed": "Leistung umbenannt",
 };

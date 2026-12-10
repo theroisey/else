@@ -27,6 +27,55 @@ pub fn routes() -> Router<AppState> {
         .route("/api/services/{id}", get(detail))
         .route("/api/services/{id}/terms", post(add_term))
         .route("/api/services/{id}/status", post(set_status))
+        .route("/api/services/{id}/name", post(rename))
+}
+
+/// Longest service name accepted.
+const NAME_MAX: usize = 100;
+
+#[derive(Deserialize)]
+struct NameBody {
+    request_id: Uuid,
+    name: String,
+}
+
+/// Renames a service. Charges already issued keep the description they were issued
+/// with; charges generated from now on carry the new name.
+async fn rename(
+    State(state): State<AppState>,
+    w: Writer,
+    Path(id): Path<String>,
+    ApiJson(body): ApiJson<NameBody>,
+) -> Result<Json<Value>, ApiError> {
+    require_admin(w.actor())?;
+    let name = body.name.trim().to_owned();
+    if name.is_empty() {
+        return Err(ApiError::Invalid("name_required"));
+    }
+    if name.chars().count() > NAME_MAX {
+        return Err(ApiError::Invalid("name_too_long"));
+    }
+    let actor = w.actor().clone();
+    let today = today(&state.config);
+    let out = state
+        .db
+        .write(move |tx| {
+            idempotency::run(tx, &actor, body.request_id, |tx| {
+                let n = tx
+                    .execute(
+                        "UPDATE services SET name = ?2 WHERE id = ?1",
+                        params![id, name],
+                    )
+                    .map_err(DbError::from)?;
+                if n == 0 {
+                    return Err(ApiError::NotFound);
+                }
+                audit::record(tx, &actor, "service.renamed", "service", &id)?;
+                load_one(tx, &Scope::All, today, &id)
+            })
+        })
+        .await?;
+    Ok(Json(out))
 }
 
 fn parse_date(s: &str) -> Option<NaiveDate> {

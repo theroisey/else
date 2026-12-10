@@ -21,19 +21,27 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
   const fail = useErrorToast();
   const price = useWrite<object, Service>("POST");
   const status = useWrite<object, Service>("POST");
+  const naming = useWrite<object, Service>("POST");
+  const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [from, setFrom] = useState(addMonths(todayIso(), 1));
   const [share, setShare] = useState("");
   const fresh = price.fresh;
   const freshStatus = status.fresh;
+  const freshName = naming.fresh;
   useEffect(() => {
     if (id) {
       fresh();
       freshStatus();
+      freshName();
       setAmount("");
       setShare("");
     }
-  }, [id, fresh, freshStatus]);
+  }, [id, fresh, freshStatus, freshName]);
+  // The field follows the loaded name (on open and after a save).
+  useEffect(() => {
+    if (live) setName(live.name);
+  }, [live?.id, live?.name]);
   if (!s)
     return (
       <Dialog open={false} title="" onClose={onClose}>
@@ -57,6 +65,16 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
       });
       onClose();
       toast(t("service.priceSaved"));
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const nameChanged = name.trim() !== "" && name.trim() !== s.name;
+  const saveName = async () => {
+    if (!nameChanged || naming.pending) return;
+    try {
+      await naming.run(`/api/services/${s.id}/name`, { name: name.trim() });
+      toast(t("service.nameSaved"));
     } catch (e) {
       fail(e);
     }
@@ -121,6 +139,14 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
           <div className="d">{summary}</div>
         </div>
       </div>
+      {s.status !== "ended" && (
+        <div className="rename">
+          <TextField label={t("service.name")} value={name} onChange={setName} maxLength={100} hint={t("service.nameNote")} />
+          <Button disabled={!nameChanged || naming.pending} onClick={saveName}>
+            {t("service.saveName")}
+          </Button>
+        </div>
+      )}
       <div className="card flat">
         <header className="ch">
           <h2>{t("service.priceHistory")}</h2>

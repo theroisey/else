@@ -91,6 +91,33 @@ describe("ServiceDialog", () => {
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ effective_from: "2027-02-01", amount: 1500000 });
   });
 
+  it("renames the service and keeps the button off until the name changes", async () => {
+    const detail = { ...service, terms: [service.current] };
+    const calls = mockApi({ "GET /api/services/s1": detail, "POST /api/services/s1/name": { ...detail, name: "Sosyal medya" } });
+    renderAt("/", "/", <ServiceDialog id="s1" onClose={() => {}} />);
+    const field = await screen.findByLabelText("Hizmet adı");
+    expect((field as HTMLInputElement).value).toBe("Reklam yönetimi");
+    const save = screen.getByRole("button", { name: "Adı kaydet" });
+    expect(save).toBeDisabled();
+    fireEvent.change(field, { target: { value: "   " } });
+    expect(save).toBeDisabled();
+    fireEvent.change(field, { target: { value: "  Sosyal medya " } });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/services/s1/name")).toBe(true));
+    const post = calls.find((c) => c.path === "/api/services/s1/name")!;
+    expect(post.body).toMatchObject({ name: "Sosyal medya" });
+    expect(await screen.findByText("Hizmet adı kaydedildi")).toBeTruthy();
+  });
+
+  it("does not offer a rename for an ended service", async () => {
+    const detail = { ...service, status: "ended", terms: [service.current] };
+    mockApi({ "GET /api/services/s1": detail });
+    renderAt("/", "/", <ServiceDialog id="s1" onClose={() => {}} />);
+    await screen.findByText("Alfa Kozmetik");
+    expect(screen.queryByLabelText("Hizmet adı")).toBeNull();
+  });
+
   it("sends one status change for a double click", async () => {
     const detail = { ...service, terms: [service.current] };
     const calls = mockApi({ "GET /api/services/s1": detail, "POST /api/services/s1/status": { ...detail, status: "ended" } });

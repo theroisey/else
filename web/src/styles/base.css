@@ -357,6 +357,10 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 42px)}
 
 /* Müşteri hizmet kartı */
 .svcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px}
+/* Service name with its own save button (service dialog). */
+.rename{display:flex;gap:12px;align-items:flex-start}
+.rename .fld{flex:1;min-width:0}
+.rename .btn{margin-top:23px;flex:none}
 .svc{background:var(--card);border:1px solid var(--line2);outline:1px solid var(--line);outline-offset:-6px;border-radius:var(--r);box-shadow:var(--sh2);padding:24px;display:flex;flex-direction:column;gap:16px}
 .svc .top2{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .svc h3{margin:0;font:600 25px/1.12 var(--serif)}
