@@ -185,7 +185,7 @@ These are fixed here, and each one shows up as a report line.
     - `write_log(tx) -> Result<(), DbError>` (one `import_log` row per check, note and explanation);
     - `markdown() -> String`.
   - `pub(crate) fn instant(s: &str) -> String` and `pub(crate) fn instant_ms(s: &str) -> String`.
-- The mappers of Tasks 3–7 are `pub(crate) fn import_<area>(ctx: &mut Ctx) -> Result<(), ImportError>`. They are called in order: people, money, expenses, work, requests, then `reconcile::run(ctx)`.
+- The mappers of Tasks 3–7 are `pub(crate) fn import_<area>(ctx: &mut Ctx) -> Result<(), ImportError>`. They are called in order: people, money, expenses, requests, work (tasks reference requests), then `reconcile::run(ctx)`.
 - `main.rs`:
   - Usage: `else import --from <legacy.db> --data <dir>`. `tz` comes from `APP_TIMEZONE`, default `Europe/Istanbul`.
   - Prints `imported: <area> <n>` lines, then `report: <path>` and `differences: <n>`.
@@ -274,7 +274,7 @@ These are fixed here, and each one shows up as a report line.
 - Test: `tests/import.rs`
 
 **Interfaces:**
-- Produces: `import_work(ctx)`. It runs after `import_requests` so that `tasks.request_id` can reference requests: the call order is people, money, expenses, requests, work. Task 2's order is updated to match.
+- Produces: `import_work(ctx)`. It runs after `import_requests`, so `tasks.request_id` can reference requests.
 
 - [ ] **Step 1: Write the failing test** `work_maps`:
   - done has `done_at` set;
