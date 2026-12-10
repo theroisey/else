@@ -12,7 +12,7 @@ services:
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     volumes:
-      - else_next_data:/data
+      - else_data:/data
     environment:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
@@ -27,4 +27,4 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-true}
 
 volumes:
-  else_next_data:
+  else_data:
