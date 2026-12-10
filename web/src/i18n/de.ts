@@ -599,4 +599,5 @@ export const de: Record<Key, string> = {
   "service.nameSaved": "Name der Leistung gespeichert",
   "service.nameNote": "Bereits erstellte Forderungen behalten den alten Namen; neue tragen den neuen.",
   "act.service.renamed": "Leistung umbenannt",
+  "err.partner_self": "Sie können keine Anfrage an sich selbst richten.",
 };

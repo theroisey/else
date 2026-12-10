@@ -95,9 +95,13 @@ export function NewRequestDialog({ open, me, clientId, onClose }: { open: boolea
         name="to"
         value={to}
         onChange={setTo}
-        options={[["dev", t("req.dev")] as [string, string], ...targets.map((p) => [p.id, `${t("role.partner")} · ${p.name}`] as [string, string])]}
+        options={[
+          ["dev", t("req.dev")] as [string, string],
+          ...targets.map((p) => [p.id, `${t("role.partner")} · ${p.name}`] as [string, string]),
+        ]}
       />
-      {targets.length === 0 && <span className="h">{t("req.noPartner")}</span>}
+      {/* A partner is never their own target, so "no partner" would be wrong for them. */}
+      {targets.length === 0 && role !== "partner" && <span className="h">{t("req.noPartner")}</span>}
       <TextField label={t("req.title")} value={title} onChange={setTitle} required placeholder={t("req.titlePlaceholder")} />
       <div className="grid2">
         <SelectField
@@ -128,15 +132,7 @@ export function NewRequestDialog({ open, me, clientId, onClose }: { open: boolea
           placeholder={t("req.bodyPlaceholder")}
         />
       </label>
-      {cid && (
-        <FilePicker
-          clientId={cid}
-          files={files}
-          onChange={setFiles}
-          onBusy={setUploading}
-          hint={t("req.filesHint")}
-        />
-      )}
+      {cid && <FilePicker clientId={cid} files={files} onChange={setFiles} onBusy={setUploading} hint={t("req.filesHint")} />}
     </Dialog>
   );
 }

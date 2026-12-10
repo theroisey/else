@@ -599,4 +599,5 @@ export const en: Record<Key, string> = {
   "service.nameSaved": "Service name saved",
   "service.nameNote": "Charges already issued keep the old name; new charges carry the new one.",
   "act.service.renamed": "Service renamed",
+  "err.partner_self": "You cannot open a request addressed to yourself.",
 };

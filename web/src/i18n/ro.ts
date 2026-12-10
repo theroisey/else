@@ -598,4 +598,5 @@ export const ro: Record<Key, string> = {
   "service.nameSaved": "Numele serviciului a fost salvat",
   "service.nameNote": "Datoriile deja emise păstrează vechiul nume; cele noi îl poartă pe cel nou.",
   "act.service.renamed": "Serviciu redenumit",
+  "err.partner_self": "Nu puteți deschide o solicitare adresată dumneavoastră.",
 };
