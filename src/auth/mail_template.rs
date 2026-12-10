@@ -58,11 +58,11 @@ static TR: Copy = Copy {
     lead: "Else hesabınıza giriş için talep ettiğiniz tek kullanımlık kod aşağıdadır.",
     code_label: "GİRİŞ KODUNUZ",
     validity: "On dakika süreyle geçerlidir.",
-    warning: "Bu kodu kimseyle paylaşmayınız; Roisey, kodunuzu hiçbir koşulda sizden talep etmez. \
+    warning: "Bu kodu kimseyle paylaşmayınız; Roisey Else, kodunuzu hiçbir koşulda sizden talep etmez. \
               Bu talebi siz yapmadıysanız iletiyi dikkate almamanız yeterlidir; hesabınızda herhangi bir değişiklik olmayacaktır.",
     closing: "Saygılarımızla,",
     footer_why: "Bu ileti, Else hesabınız için yapılan giriş talebi üzerine gönderilmiştir.",
-    footer_only: "Roisey, yalnızca giriş kodları için ileti gönderir.",
+    footer_only: "Roisey Else, yalnızca giriş kodları için ileti gönderir.",
 };
 
 static EN: Copy = Copy {
@@ -73,11 +73,11 @@ static EN: Copy = Copy {
     lead: "Below is the one-time code you requested to sign in to your Else account.",
     code_label: "YOUR SIGN-IN CODE",
     validity: "Valid for ten minutes.",
-    warning: "Please do not share this code with anyone; Roisey will never ask you for it. \
+    warning: "Please do not share this code with anyone; Roisey Else will never ask you for it. \
               If you did not make this request, you may disregard this message; no change will be made to your account.",
     closing: "With kind regards,",
     footer_why: "This message was sent in response to a sign-in request for your Else account.",
-    footer_only: "Roisey sends email only for sign-in codes.",
+    footer_only: "Roisey Else sends email only for sign-in codes.",
 };
 
 static RO: Copy = Copy {
@@ -88,11 +88,11 @@ static RO: Copy = Copy {
     lead: "Mai jos găsiți codul unic pe care l-ați solicitat pentru a vă conecta la contul Else.",
     code_label: "CODUL DE CONECTARE",
     validity: "Valabil timp de zece minute.",
-    warning: "Vă rugăm să nu divulgați acest cod nimănui; Roisey nu vi-l va solicita niciodată. \
+    warning: "Vă rugăm să nu divulgați acest cod nimănui; Roisey Else nu vi-l va solicita niciodată. \
               Dacă nu ați făcut această solicitare, puteți ignora mesajul; contul dumneavoastră nu va suferi nicio modificare.",
     closing: "Cu stimă,",
     footer_why: "Acest mesaj a fost trimis ca răspuns la o solicitare de conectare la contul dumneavoastră Else.",
-    footer_only: "Roisey trimite e-mailuri numai pentru codurile de conectare.",
+    footer_only: "Roisey Else trimite e-mailuri numai pentru codurile de conectare.",
 };
 
 static DE: Copy = Copy {
@@ -103,11 +103,11 @@ static DE: Copy = Copy {
     lead: "nachfolgend finden Sie den einmaligen Code, den Sie für die Anmeldung bei Ihrem Else-Konto angefordert haben.",
     code_label: "IHR ANMELDECODE",
     validity: "Zehn Minuten gültig.",
-    warning: "Bitte geben Sie diesen Code an niemanden weiter; Roisey wird Sie niemals danach fragen. \
+    warning: "Bitte geben Sie diesen Code an niemanden weiter; Roisey Else wird Sie niemals danach fragen. \
               Falls Sie diese Anfrage nicht gestellt haben, können Sie diese Nachricht unbeachtet lassen; an Ihrem Konto wird nichts geändert.",
     closing: "Mit freundlichen Grüßen",
     footer_why: "Diese Nachricht wurde aufgrund einer Anmeldeanfrage für Ihr Else-Konto versandt.",
-    footer_only: "Roisey versendet E-Mails ausschließlich für Anmeldecodes.",
+    footer_only: "Roisey Else versendet E-Mails ausschließlich für Anmeldecodes.",
 };
 
 static FR: Copy = Copy {
@@ -118,11 +118,11 @@ static FR: Copy = Copy {
     lead: "Veuillez trouver ci-dessous le code à usage unique que vous avez demandé pour vous connecter à votre compte Else.",
     code_label: "VOTRE CODE DE CONNEXION",
     validity: "Valable dix minutes.",
-    warning: "Ne communiquez ce code à personne\u{a0}; Roisey ne vous le demandera jamais. \
+    warning: "Ne communiquez ce code à personne\u{a0}; Roisey Else ne vous le demandera jamais. \
               Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer ce message\u{a0}; aucune modification ne sera apportée à votre compte.",
     closing: "Bien cordialement,",
     footer_why: "Ce message a été envoyé à la suite d’une demande de connexion à votre compte Else.",
-    footer_only: "Roisey n’envoie d’e-mails que pour les codes de connexion.",
+    footer_only: "Roisey Else n’envoie d’e-mails que pour les codes de connexion.",
 };
 
 fn esc(s: &str) -> String {
