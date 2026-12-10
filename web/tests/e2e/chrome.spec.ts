@@ -29,10 +29,23 @@ test("a new page starts at its top, and the mobile header hides what scrolls und
     const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".top")!).backgroundColor);
     // Fully opaque: no alpha channel below 1 (rgba(..., a) or color(srgb ... / a)).
     expect(bg, bg).not.toMatch(/rgba\(|\/\s*0?\.\d/);
+    // Safari 26 on iPhone tints the status-bar strip only from a fixed bar at the top edge.
+    const bar = await page.evaluate(() => {
+      const top = document.querySelector(".top")!;
+      const r = top.getBoundingClientRect();
+      return { position: getComputedStyle(top).position, top: r.top, width: r.width, vw: innerWidth };
+    });
+    expect(bar).toEqual({ position: "fixed", top: 0, width: bar.vw, vw: bar.vw });
   }
 
   const nav = mobile ? page.locator(".bnav button") : page.locator(".side button.nav");
   await nav.filter({ hasText: "Talepler" }).first().click();
   await expect(page).toHaveURL(/\/requests$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  // At the top, the page starts below the header, not under it.
+  const gap = await page.evaluate(
+    () =>
+      document.querySelector("main.content")!.getBoundingClientRect().top - document.querySelector(".top")!.getBoundingClientRect().bottom,
+  );
+  expect(gap).toBeGreaterThanOrEqual(0);
 });
