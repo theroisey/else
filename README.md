@@ -46,7 +46,7 @@ else serve                                   # run the server (default)
 else health                                  # container health probe
 else backup <dest>                           # consistent copy of the database and files
 else create-admin --email <e> --name <n>     # create the first admin
-else import                                  # read-only import from the legacy database
+else import --from <legacy.db> --data <dir> # read-only legacy import, see docs/import.md
 ```
 
 Backups are manual: `docker compose exec else /else backup /data/backups/<name>`.
