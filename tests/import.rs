@@ -601,3 +601,82 @@ fn work_maps() {
         assert!(skipped.contains(title), "{title} missing from {skipped}");
     }
 }
+
+#[test]
+fn synthetic_import_reconciles_to_zero() {
+    let (_dir, data, summary, db) = imported();
+    let md = report(&data);
+    assert_eq!(summary.differences, 0, "{md}");
+    assert!(md.contains("**Result: clean.**"));
+    let exceptions = section(&md, "Partner exceptions");
+    assert!(
+        exceptions.contains("| contractual |") && exceptions.contains("| unknown collector |"),
+        "{exceptions}"
+    );
+    assert!(
+        exceptions.contains("Consulting retainer 2026-02")
+            && exceptions.contains("Ads management 2026-02")
+    );
+    assert!(section(&md, "Expense exceptions").contains("Chairs"));
+    assert_eq!(
+        count(&db, "SELECT count(*) FROM import_log WHERE ok = 0"),
+        0
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT count(*) FROM import_log WHERE section = 'Charges'"
+        ),
+        legacy::COLLECTIONS as i64
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT count(*) FROM import_log WHERE section = 'Partners'"
+        ),
+        1
+    );
+    // Tuna's EUR balance: legacy 314.29 plus the listed exceptions (300.00 − 240.00).
+    let partners = section(&md, "Check: Partners");
+    assert!(
+        partners.contains("| 374.29 EUR | 374.29 EUR | ok |"),
+        "{partners}"
+    );
+    assert_eq!(
+        count(&db, "SELECT count(*) FROM audit WHERE action = 'import'"),
+        1
+    );
+}
+
+#[test]
+fn tampered_paid_minor_is_a_difference() {
+    let (dir, src) = fixture();
+    let c = legacy::legacy_conn(&src);
+    c.execute_batch("DROP TRIGGER collections_ledger").unwrap();
+    c.execute(
+        "UPDATE collections SET paid_minor = paid_minor - 1 WHERE id = ?1",
+        [legacy::K_S1],
+    )
+    .unwrap();
+    drop(c);
+    let data = dir.path().join("data");
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_else"))
+        .args([
+            "import",
+            "--from",
+            src.to_str().unwrap(),
+            "--data",
+            data.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let md = report(&data);
+    let diffs = section(&md, "Differences");
+    assert!(diffs.contains("Hosting 2026-01"), "{diffs}");
+}
