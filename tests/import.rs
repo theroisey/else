@@ -55,7 +55,6 @@ fn file_sha(path: &std::path::Path) -> String {
 }
 
 /// Imports the synthetic fixture into a fresh data dir.
-#[allow(dead_code)] // TEMP: used from Task 3
 fn imported() -> (TempDir, std::path::PathBuf, import::Summary, Connection) {
     let (dir, src) = fixture();
     let data = dir.path().join("data");
@@ -105,4 +104,87 @@ fn instant_drops_microseconds() {
         "2026-03-04T05:06:07.123Z"
     );
     assert_eq!(instant("2026-03-04T05:06:07Z"), "2026-03-04T05:06:07Z");
+}
+
+fn text(c: &Connection, sql: &str, id: &str) -> Option<String> {
+    c.query_row(sql, [id], |r| r.get(0)).unwrap()
+}
+
+fn report(data: &std::path::Path) -> String {
+    std::fs::read_to_string(data.join("import-report.md")).unwrap()
+}
+
+/// The lines of one `## <title>` section of the report.
+fn section(md: &str, title: &str) -> String {
+    let start = md
+        .find(&format!("\n## {title}\n"))
+        .unwrap_or_else(|| panic!("no section {title}"));
+    let rest = &md[start + 4 + title.len()..];
+    rest[..rest.find("\n## ").unwrap_or(rest.len())].to_owned()
+}
+
+#[test]
+fn people_and_clients_map() {
+    let (_dir, data, _s, db) = imported();
+    let row = |id: &str| -> (String, String, String, Option<String>) {
+        db.query_row(
+            "SELECT email, role, status, activated_at FROM users WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap()
+    };
+    let ada = row(legacy::ADA);
+    assert_eq!(
+        (ada.0.as_str(), ada.1.as_str(), ada.2.as_str()),
+        ("ada@synthetic.test", "admin", "active")
+    );
+    assert_eq!(ada.3.as_deref(), Some("2025-12-01T09:00:00Z"));
+    assert_eq!(row(legacy::BORA).2, "disabled");
+    let tuna = row(legacy::TUNA);
+    assert_eq!(tuna.0, "partner-leg-partner-tuna@placeholder.invalid");
+    assert_eq!((tuna.1.as_str(), tuna.2.as_str()), ("partner", "invited"));
+    assert_eq!(tuna.3, None);
+    assert_eq!(row(legacy::ARDA).2, "disabled");
+    assert_eq!(
+        text(&db, "SELECT name FROM users WHERE id=?1", legacy::TUNA).unwrap(),
+        "Tuna Partner"
+    );
+    assert_eq!(
+        text(&db, "SELECT name FROM clients WHERE id=?1", legacy::VEGA).unwrap(),
+        "Vega Ltd"
+    );
+    assert_eq!(
+        text(&db, "SELECT name FROM clients WHERE id=?1", legacy::ORION).unwrap(),
+        "Orion SRL"
+    );
+    assert_eq!(
+        text(
+            &db,
+            "SELECT archived_at FROM clients WHERE id=?1",
+            legacy::ORION
+        )
+        .as_deref(),
+        Some("2025-12-01T09:00:00Z")
+    );
+    assert_eq!(
+        text(
+            &db,
+            "SELECT archived_at FROM clients WHERE id=?1",
+            legacy::VEGA
+        ),
+        None
+    );
+    let md = report(&data);
+    let placeholders = section(&md, "Placeholder emails");
+    assert!(
+        placeholders.contains("Tuna Partner") && placeholders.contains("Arda Partner"),
+        "{placeholders}"
+    );
+    let contacts = section(&md, "Client contacts");
+    assert!(
+        contacts.contains("Mia Contact")
+            && contacts.contains("mia@synthetic.test")
+            && contacts.contains("Ion Contact")
+    );
 }
