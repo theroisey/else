@@ -13,7 +13,8 @@ The spec is binding; plans in `docs/superpowers/plans/` argue from it.
 
 ## Release
 - CI publishes `ghcr.io/theroisey/else:latest` on every push to `main` (owner decision,
-  2026-12-09). Pull requests only build and smoke-test the image.
+  2026-12-09), plus an immutable `sha-<12 hex>` tag for pinning and rollback.
+  Pull requests only build and smoke-test the image.
 
 ## Money (spec §6.1)
 - Amounts are `INTEGER` minor units. No floats anywhere in money paths.
