@@ -1,5 +1,6 @@
 //! Authentication: session extractors and the write guard.
 
+pub mod mail_template;
 pub mod mailer;
 pub mod otp;
 pub mod session;

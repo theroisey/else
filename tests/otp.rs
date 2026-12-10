@@ -59,6 +59,29 @@ fn wrong(code: &str) -> String {
 }
 
 #[tokio::test]
+async fn delivery_carries_the_recipients_name_and_language() {
+    let t = app();
+    let id = insert_user(&t.state, "ion@x.test", Role::Admin, None, "active").await;
+    t.state
+        .db
+        .write(move |tx| {
+            tx.execute(
+                "UPDATE users SET name = 'Ion Popescu', locale = 'ro' WHERE id = ?1",
+                [&id],
+            )?;
+            Ok::<_, roisey_else::db::DbError>(())
+        })
+        .await
+        .unwrap();
+    assert_eq!(request_code(&t, "ion@x.test").await.0, 200);
+    t.mailer.wait_for(1).await;
+    assert_eq!(
+        t.mailer.details.lock().unwrap().clone(),
+        vec![("Ion Popescu".to_owned(), "ro".to_owned())]
+    );
+}
+
+#[tokio::test]
 async fn known_user_receives_code_and_logs_in() {
     let t = app();
     insert_user(&t.state, "ayse@x.test", Role::Admin, None, "active").await;
@@ -481,9 +504,7 @@ struct FailingMailer;
 impl roisey_else::auth::mailer::Mailer for FailingMailer {
     fn send_code<'a>(
         &'a self,
-        _: &'a str,
-        _: &'a str,
-        _: &'a str,
+        _: &'a roisey_else::auth::otp::Delivery,
     ) -> roisey_else::auth::mailer::MailFuture<'a> {
         Box::pin(async { Err(roisey_else::auth::mailer::MailError("relay down".into())) })
     }

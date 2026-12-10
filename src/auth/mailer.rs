@@ -4,6 +4,8 @@ use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
 
+use super::otp::Delivery;
+
 #[derive(Debug)]
 pub struct MailError(pub String);
 
@@ -18,7 +20,7 @@ impl std::error::Error for MailError {}
 pub type MailFuture<'a> = Pin<Box<dyn Future<Output = Result<(), MailError>> + Send + 'a>>;
 
 pub trait Mailer: Send + Sync {
-    fn send_code<'a>(&'a self, to: &'a str, code: &'a str, locale: &'a str) -> MailFuture<'a>;
+    fn send_code<'a>(&'a self, d: &'a Delivery) -> MailFuture<'a>;
 }
 
 /// Development mailer (`ELSE_DEV=1` only): logs that a code was sent, never the code itself.
@@ -34,21 +36,21 @@ impl LogMailer {
 }
 
 impl Mailer for LogMailer {
-    fn send_code<'a>(&'a self, _to: &'a str, code: &'a str, _locale: &'a str) -> MailFuture<'a> {
+    fn send_code<'a>(&'a self, d: &'a Delivery) -> MailFuture<'a> {
         tracing::info!("code sent");
         Box::pin(async move {
             if let Some(path) = &self.code_file {
-                std::fs::write(path, code).map_err(|e| MailError(e.to_string()))?;
+                std::fs::write(path, &d.code).map_err(|e| MailError(e.to_string()))?;
             }
             Ok(())
         })
     }
 }
 
-use lettre::message::{Mailbox, MultiPart};
+use lettre::message::Mailbox;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Tls, TlsParameters};
-use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
 
 use crate::config::{SmtpConfig, SmtpTls};
 
@@ -91,73 +93,10 @@ impl SmtpMailer {
     }
 }
 
-/// (subject, title, instruction, warning) per locale.
-fn template(locale: &str) -> (&'static str, &'static str, &'static str, &'static str) {
-    match locale {
-        "tr" => (
-            "Roisey Else giriş kodunuz",
-            "Girişinizi doğrulayın",
-            "Roisey Else'e girmek için bu kodu kullanın. Kod 10 dakika geçerlidir.",
-            "Kodu kimseyle paylaşmayın. Giriş isteğini siz yapmadıysanız bu e-postayı yok sayın.",
-        ),
-        "ro" => (
-            "Codul de conectare Roisey Else",
-            "Confirmați conectarea",
-            "Folosiți acest cod pentru a accesa Roisey Else. Codul este valabil 10 minute.",
-            "Nu divulgați codul nimănui. Dacă nu ați solicitat conectarea, ignorați acest mesaj.",
-        ),
-        "de" => (
-            "Ihr Roisey Else Anmeldecode",
-            "Anmeldung bestätigen",
-            "Verwenden Sie diesen Code für Roisey Else. Er ist 10 Minuten gültig.",
-            "Geben Sie den Code niemals weiter. Falls Sie keine Anmeldung angefordert haben, ignorieren Sie diese E-Mail.",
-        ),
-        "fr" => (
-            "Votre code de connexion Roisey Else",
-            "Confirmez votre connexion",
-            "Utilisez ce code pour accéder à Roisey Else. Il est valable 10 minutes.",
-            "Ne communiquez ce code à personne. Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.",
-        ),
-        _ => (
-            "Your Roisey Else sign-in code",
-            "Verify your sign-in",
-            "Use this code to sign in to Roisey Else. It is valid for 10 minutes.",
-            "Never share this code. If you did not request it, ignore this email.",
-        ),
-    }
-}
-
-fn message(from: &Mailbox, to: &str, code: &str, locale: &str) -> Result<Message, MailError> {
-    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(MailError("invalid code".into()));
-    }
-    let (subject, title, instruction, warning) = template(locale);
-    let text = format!("Roisey Else\n\n{title}\n\n{instruction}\n\n{code}\n\n{warning}\n");
-    let html = format!(
-        "<!doctype html><html><body style=\"margin:0;background:#f4f1ea;color:#1c2a22;font-family:Arial,sans-serif\">\
-<table role=\"presentation\" style=\"width:100%;padding:24px\"><tr><td align=\"center\">\
-<table role=\"presentation\" style=\"width:100%;max-width:480px;background:#fffdf8;padding:32px;border:1px solid #ddd6c8\"><tr><td>\
-<p style=\"letter-spacing:3px;font-size:12px\">ROISEY ELSE</p>\
-<h1 style=\"font-family:Georgia,serif;font-weight:400;font-size:26px\">{title}</h1>\
-<p style=\"line-height:1.6\">{instruction}</p>\
-<p style=\"font-size:34px;letter-spacing:8px\">{code}</p>\
-<p style=\"font-size:13px;line-height:1.6\">{warning}</p>\
-</td></tr></table></td></tr></table></body></html>"
-    );
-    Message::builder()
-        .from(from.clone())
-        .to(to
-            .parse()
-            .map_err(|_| MailError("invalid recipient".into()))?)
-        .subject(subject)
-        .multipart(MultiPart::alternative_plain_html(text, html))
-        .map_err(|e| MailError(e.to_string()))
-}
-
 impl Mailer for SmtpMailer {
-    fn send_code<'a>(&'a self, to: &'a str, code: &'a str, locale: &'a str) -> MailFuture<'a> {
+    fn send_code<'a>(&'a self, d: &'a Delivery) -> MailFuture<'a> {
         Box::pin(async move {
-            let msg = message(&self.from, to, code, locale)?;
+            let msg = super::mail_template::message(&self.from, d)?;
             self.transport
                 .send(msg)
                 .await
