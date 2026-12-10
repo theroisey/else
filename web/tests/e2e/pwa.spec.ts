@@ -23,3 +23,20 @@ test("the app is installable: manifest, icons and head tags", async ({ page, req
     expect(r.headers()["content-type"], src).toBe("image/png");
   }
 });
+
+test("the app does not zoom on phones", async ({ page }) => {
+  await page.goto("/login");
+  const viewport = (await page.locator('meta[name="viewport"]').getAttribute("content")) ?? "";
+  expect(viewport).toContain("maximum-scale=1");
+  expect(viewport).toContain("user-scalable=no");
+  expect(viewport).toContain("viewport-fit=cover");
+  // iOS Safari ignores user-scalable=no but honours touch-action for pinch and double-tap.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe("pan-x pan-y");
+  // WebKit's own pinch gesture is cancelled too.
+  const cancelled = await page.evaluate(() => {
+    const e = new Event("gesturestart", { cancelable: true });
+    document.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  expect(cancelled).toBe(true);
+});
