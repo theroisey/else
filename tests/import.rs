@@ -188,3 +188,140 @@ fn people_and_clients_map() {
             && contacts.contains("Ion Contact")
     );
 }
+
+#[test]
+fn money_maps_with_legacy_order() {
+    let (_dir, data, _s, db) = imported();
+    let svc = |id: &str| -> (String, String, Option<String>) {
+        db.query_row(
+            "SELECT name, status, generated_through FROM services WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        svc(legacy::AG_PROP),
+        (
+            "Ads management".into(),
+            "active".into(),
+            Some("2026-03".into())
+        )
+    );
+    assert_eq!(svc(legacy::AG_CONTRACT).1, "paused");
+    assert_eq!(svc(legacy::AG_CONTRACT).2.as_deref(), Some("2026-02"));
+    assert_eq!(svc(legacy::AG_SOLO).1, "ended");
+    assert_eq!(svc(legacy::AG_ONCE).2.as_deref(), Some("2026-02"));
+    let terms: Vec<(String, i64, String, Option<String>, i64)> = db
+        .prepare("SELECT effective_from, amount, currency, partner_id, partner_share FROM service_terms WHERE service_id=?1 ORDER BY effective_from")
+        .unwrap()
+        .query_map([legacy::AG_PROP], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let tuna = Some(legacy::TUNA.to_owned());
+    assert_eq!(
+        terms,
+        vec![
+            (
+                "2026-01-01".into(),
+                70000,
+                "EUR".into(),
+                tuna.clone(),
+                50000
+            ),
+            (
+                "2026-03-01".into(),
+                80000,
+                "EUR".into(),
+                tuna.clone(),
+                50000
+            )
+        ]
+    );
+
+    assert_eq!(
+        count(&db, "SELECT count(*) FROM charges"),
+        legacy::COLLECTIONS as i64
+    );
+    let charge = |id: &str| -> (
+        Option<String>,
+        Option<String>,
+        String,
+        Option<String>,
+        i64,
+        Option<String>,
+    ) {
+        db.query_row(
+            "SELECT service_id, period, due_date, partner_id, partner_share, cancelled_at FROM charges WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )
+        .unwrap()
+    };
+    let p2 = charge(legacy::K_P2);
+    assert_eq!(
+        (p2.0.as_deref(), p2.1.as_deref(), p2.2.as_str()),
+        (Some(legacy::AG_PROP), Some("2026-02"), "2026-02-01")
+    );
+    assert_eq!((p2.3, p2.4), (tuna.clone(), 50000));
+    assert_eq!(charge(legacy::K_O).1.as_deref(), Some("2026-02"));
+    let m = charge(legacy::K_M);
+    assert_eq!((m.0, m.5.as_deref()), (None, Some("2026-02-12T09:00:00Z")));
+    assert_eq!(
+        charge(legacy::K_S2).5.as_deref(),
+        Some("2026-02-01T12:00:00Z")
+    );
+    assert_eq!(charge(legacy::K_P1).5, None);
+
+    let net = |id: &str| -> i64 {
+        db.query_row(
+            "SELECT net_paid FROM charge_totals WHERE charge_id=?1",
+            [id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(net(legacy::K_I), 10000);
+    assert_eq!(net(legacy::K_P3), 40000);
+    assert_eq!(
+        count(
+            &db,
+            "SELECT count(*) FROM payments WHERE created_by IS NOT 'leg-user-ada'"
+        ),
+        0
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT count(*) FROM refunds WHERE reason <> 'Partial refund'"
+        ),
+        0
+    );
+
+    let moves: Vec<(String, String, i64, Option<String>)> = db
+        .prepare("SELECT direction, moved_on, amount, note FROM partner_moves WHERE partner_id=?1 ORDER BY moved_on")
+        .unwrap()
+        .query_map([legacy::TUNA], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let dirs: Vec<(&str, &str, i64)> = moves
+        .iter()
+        .map(|m| (m.0.as_str(), m.1.as_str(), m.2))
+        .collect();
+    assert_eq!(
+        dirs,
+        vec![
+            ("roisey_to_partner", "2026-01-10", 50000),
+            ("roisey_to_partner", "2026-03-05", 80000),
+            ("partner_to_roisey", "2026-03-07", 40000),
+            ("partner_to_roisey", "2026-03-20", 15000)
+        ]
+    );
+    assert_eq!(moves[0].3.as_deref(), Some("TR-001"));
+
+    let md = report(&data);
+    assert!(section(&md, "Unknown collector").contains("Ads management 2026-02"));
+    assert!(section(&md, "Due date filled").contains("Ads management 2026-02"));
+}

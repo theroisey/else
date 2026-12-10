@@ -25,6 +25,29 @@ pub struct Report {
     explained: Vec<(&'static str, String, String, &'static str)>,
 }
 
+/// Minor units as a decimal amount with its code, e.g. `1234.50 EUR`. Exponents follow
+/// the `currencies` table (JPY 0, KWD 3, others 2). Integer arithmetic only.
+pub fn money(amount: i128, currency: &str) -> String {
+    let exp: u32 = match currency {
+        "JPY" => 0,
+        "KWD" => 3,
+        _ => 2,
+    };
+    if exp == 0 {
+        return format!("{amount} {currency}");
+    }
+    let unit = 10i128.pow(exp);
+    let sign = if amount < 0 { "-" } else { "" };
+    let a = amount.unsigned_abs();
+    let unit = unit as u128;
+    format!(
+        "{sign}{}.{:0width$} {currency}",
+        a / unit,
+        a % unit,
+        width = exp as usize
+    )
+}
+
 /// Escapes a value for a markdown table cell.
 fn cell(s: &str) -> String {
     s.replace('|', "\\|").replace('\n', " ")

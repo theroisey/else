@@ -20,7 +20,7 @@ use chrono_tz::Tz;
 use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 
 use crate::db::{DbError, configure, migrate};
-pub use report::Report;
+pub use report::{Report, money};
 
 /// Tables that must hold no row before an import. `audit` catches an earlier import.
 const MUST_BE_EMPTY: [&str; 7] = [
