@@ -1,158 +1,166 @@
 # Cutover from the legacy Else to the rewrite
 
-This runbook switches production from the legacy app to the rewrite (issue #11). Every
-step that touches production needs the owner's explicit go-ahead at that moment.
+This runbook switches production from the legacy app to the rewrite (issue #11). It
+fits the production host layout:
+- a reverse proxy on a shared Docker network reaches the app by its container name `else`;
+- login mail goes through a trusted relay on an internal network.
 
-Values the owner decides, from spec §15:
+The compose file is `deploy/proxied/docker-compose.yml`. Host-specific values live in
+its `.env` (template: `deploy/proxied/env.example`). Copy them from the legacy
+container, never from this repo.
+
+Every step that changes the host needs the owner's explicit go-ahead at that moment.
+Commands run as root (`sudo -i`) on the host.
 
 | Placeholder | Meaning |
 |---|---|
-| `<host>` | Server that runs the new stack |
-| `<origin>` | Public URL, e.g. `https://else.example.com`, served by the TLS reverse proxy |
-| `<legacy-dir>` | Directory of the legacy compose project (`name: roisey-else`) |
-| `<new-dir>` | A new, separate directory for this repo's `docker-compose.yml` |
+| `<legacy-dir>` | Directory of the legacy compose project (its container is `else`) |
+| `<legacy-data>` | Host directory behind the legacy data volume |
+| `<new-dir>` | New directory holding `deploy/proxied/docker-compose.yml` and its `.env` |
+| `<tag>` | The `sha-…` image tag to run, from GitHub Packages |
 
-## 0. Before the day: pin the legacy image
+Find the first two with `docker inspect else`: the compose working directory label,
+and the mount source.
 
-Both apps publish as `ghcr.io/theroisey/else:latest`. Since the rewrite's CI started
-pushing `latest`, **pulling `latest` in the legacy directory (`make update`,
-`docker compose pull`) would replace the legacy app with the rewrite.** Do not update
-the legacy stack any more.
+## 0. Pin the legacy image
 
-Keep the image that legacy production runs today, so it can come back:
-
-```sh
-cd <legacy-dir>
-docker inspect else --format '{{.Image}}'           # the running image id
-docker tag <image-id> roisey-else-legacy:final
-docker save roisey-else-legacy:final | gzip > ~/roisey-else-legacy-final.tar.gz
-```
-
-Then edit the legacy `docker-compose.yml` to use `image: roisey-else-legacy:final`, so
-an accidental `up` cannot pull the rewrite. Copy the `.tar.gz` off the host.
-
-## 1. Rehearse
-
-1. Take a fresh legacy backup (step 2). Do not stop anything yet.
-2. Run a dry-run import as described in `docs/import.md`.
-3. Repeat until the report is clean and every exception has a decision:
-   - partner exceptions;
-   - catch-up billing;
-   - placeholder emails.
-4. Note the totals of the **Check: Clients** section; step 6 compares against them.
-
-## 2. Final legacy backup
-
-1. Announce a short freeze: no one records payments or requests in the legacy app from
-   now on.
-2. Run the legacy checkpoint inside its volume (legacy README, "checkpoint").
-3. Stop the legacy app:
-
-   ```sh
-   cd <legacy-dir> && docker compose stop
-   ```
-
-4. Copy the database out of the stopped volume as a single file:
-
-   ```sh
-   docker run --rm -v roisey-else-data:/v:ro -v "$PWD":/out alpine \
-     sh -c 'apk add --no-cache sqlite >/dev/null && sqlite3 /v/else.sqlite3 ".backup /out/legacy-final.db"'
-   sha256sum legacy-final.db > legacy-final.db.sha256
-   ```
-
-5. Archive `legacy-final.db`, its checksum and the legacy checkpoint off-host, and never
-   modify them. Keep the `roisey-else-data` volume too; nothing below writes to it.
-
-## 3. Import into the new volume
+Both apps publish as `ghcr.io/theroisey/else:latest`, so pulling `latest` in
+`<legacy-dir>` would replace the legacy app with the rewrite. Pin the image that runs
+today:
 
 ```sh
-cd <new-dir>
-docker compose run --rm -v "$PWD/legacy-final.db":/legacy/legacy-final.db:ro \
-  else import --from /legacy/legacy-final.db --data /data
+id=$(docker inspect else --format '{{.Image}}')
+docker tag "$id" roisey-else-legacy:final
+docker save roisey-else-legacy:final | gzip > /root/roisey-else-legacy-final.tar.gz
+sed -i 's#image: ghcr.io/theroisey/else:latest#image: roisey-else-legacy:final#' <legacy-dir>/docker-compose.yml
+cd <legacy-dir> && docker compose config --images      # prints roisey-else-legacy:final
 ```
 
-- **Exit 0** with a report the owner has read: go on.
-- **Exit 1 or 2:** stop and go to Rollback.
-  - The new volume is now not empty, so before the next attempt remove it with
-    `docker volume rm <project>_else_next_data`. `docker volume ls` shows the exact
-    name; the project is the directory name.
-  - That volume holds only the import; the legacy data is untouched.
+The container keeps running. Copy the `.tar.gz` off the host.
 
-Copy `/data/import-report.md` out of the volume for the record. The image is
-`scratch`, so there is no shell; read the report with a throwaway container instead:
+## 1. Prepare the new stack (legacy keeps running)
 
 ```sh
-docker run --rm -v <project>_else_next_data:/data:ro alpine cat /data/import-report.md > import-report.md
+mkdir -p <new-dir> && cd <new-dir>
+# put deploy/proxied/docker-compose.yml here, and .env from env.example
+install -d -o 65532 -g 65532 -m 700 /opt/else-next     # DATA_PATH, must be empty
+docker pull ghcr.io/theroisey/else:<tag>
+docker compose config >/dev/null && echo config-ok
 ```
 
-## 4. Configure and start
+Fill `.env` from the legacy container's settings (`docker inspect else`). Never print
+or copy passwords; the trusted relay needs none.
 
-Create `<new-dir>/.env` with these values. Write it before step 3, because
-`docker compose run` reads it too:
-
-| Variable | Value |
+| New | From legacy |
 |---|---|
-| `PUBLIC_ORIGIN` | `<origin>`, exactly as the browser sends it |
-| `ELSE_TAG` | the `sha-…` tag of the tested build, not `latest` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` | the relay legacy used |
-| `SMTP_USERNAME`, `SMTP_PASSWORD` (or `SMTP_PASSWORD_FILE`) | as in legacy. Leave empty for an IP-authorized relay |
-| `SMTP_FROM` | legacy `SMTP_FROM_ADDRESS` |
-| `TRUST_PROXY` | `true`. The proxy must append the client IP to `X-Forwarded-For` |
-| `APP_TIMEZONE` | `Europe/Istanbul`, unless the owner says otherwise |
+| `PUBLIC_ORIGIN` | `AUTH_PUBLIC_ORIGIN` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` | same names |
+| `MAIL_RELAY_IP` | `SMTP_RELAY_IP` |
+| `SMTP_FROM` | `SMTP_FROM_NAME <SMTP_FROM_ADDRESS>` |
+| `MAIL_SENDER_IP` | the legacy container's fixed IP on the mail network |
+| `PROXY_NETWORK`, `MAIL_NETWORK` | the legacy container's two networks |
 
-Then:
+`MAIL_SENDER_IP` is the address the relay trusts. Only one container can hold it, so the
+new stack cannot start before the legacy container is removed in step 4.
+
+## 2. Rehearse
+
+The legacy app makes a consistent single-file copy while it runs. The copy is
+`database.sqlite3` in rollback-journal mode, with no `-wal` file:
 
 ```sh
-docker compose up -d
-docker compose ps                                   # healthy
+docker exec -e BACKUP_DIRECTORY=/var/lib/roisey-else/backups/rehearsal-1 else /roisey-else backup
 ```
 
-Point the reverse proxy for `<origin>` at `127.0.0.1:${APP_PORT:-8080}`. The legacy app
-is stopped, so the port is free.
+Import it into a scratch directory, with no network:
 
-## 5. People
+```sh
+install -d -o 65532 -g 65532 -m 700 /root/else-rehearsal-1
+docker run --rm --network none --user 65532:65532 \
+  -v <legacy-data>/backups/rehearsal-1/database.sqlite3:/legacy/legacy.db:ro \
+  -v /root/else-rehearsal-1:/data \
+  ghcr.io/theroisey/else:<tag> import --from /legacy/legacy.db --data /data
+echo "exit=$?"
+```
 
-1. Every legacy staff member is now an admin. Each signs in with an email code at
-   `<origin>`.
-2. Do not run `create-admin`, unless no imported admin can receive mail.
-3. Under **Users**, use **Change email** to replace each partner's placeholder address
-   with the real one. The partner then signs in with a code. No other email is sent.
-4. Invite client users from the report's **Client contacts** list as the owner decides.
+The owner reads `/root/else-rehearsal-1/import-report.md` on the host. The report holds
+customer names, so do not paste it anywhere. Go on only when:
+- the exit code is 0;
+- every report section has a decision: partner exceptions, catch-up billing, placeholder
+  emails.
 
-## 6. Post-cutover checks
+Note the totals of **Check: Clients**; step 5 compares against them. Remove
+`/root/else-rehearsal-1` afterwards.
 
-All of these must pass before the freeze ends:
+## 3. Final legacy backup
 
-- [ ] An admin signs in. A partner with a real email signs in and sees only their own
-      services.
-- [ ] **Money:** per client and currency, the Clients page totals match the report's
-      **Check: Clients** "Imported" column, for example "remaining".
-- [ ] The partner page balance matches the report's **Check: Partners** row.
-- [ ] The **Catch-up billing** list matches the new charges that appeared on first
-      start, and nothing else.
-- [ ] **Requests:** the count matches. Open one imported request; its thread order and
-      attachments look right. Download one file and compare its sha256 with the
-      report's **Check: Files** row.
-- [ ] **Backups:** run `docker compose exec else /else backup /data/backups/first-day`
-      and copy the result off-host.
+1. Announce the freeze: no one records payments or requests in the legacy app from now on.
+2. Take the final copy, still from the running app:
+
+   ```sh
+   docker exec -e BACKUP_DIRECTORY=/var/lib/roisey-else/backups/final else /roisey-else backup
+   cd <legacy-data>/backups/final && sha256sum database.sqlite3 > database.sqlite3.sha256
+   ```
+
+3. Copy the whole `backups/final` bundle off the host, encrypted. It also holds the
+   legacy keyring. Never modify it.
+
+## 4. Import and switch
+
+Import into the real data directory, with no network:
+
+```sh
+docker run --rm --network none --user 65532:65532 \
+  -v <legacy-data>/backups/final/database.sqlite3:/legacy/legacy.db:ro \
+  -v /opt/else-next:/data \
+  ghcr.io/theroisey/else:<tag> import --from /legacy/legacy.db --data /data
+echo "exit=$?"
+```
+
+- **Exit 0:** go on.
+- **Exit 1 or 2:** stop. Empty `/opt/else-next` and fix the cause; the legacy app
+  is untouched and still running.
+
+Switch:
+
+```sh
+cd <legacy-dir> && docker compose down       # removes the container only, not the volume
+cd <new-dir> && docker compose up -d
+docker compose ps                            # healthy within a minute
+docker stats --no-stream else                # memory, for a later mem_limit
+```
+
+The reverse proxy finds the new container by the same name `else`, so its config does
+not change.
+
+## 5. Checks before the freeze ends
+
+- [ ] An admin signs in with an emailed code. This proves the relay path.
+- [ ] Under **Users**, replace each partner's placeholder address with **Change email**.
+      One partner signs in and sees only their own services.
+- [ ] **Money:** per client and currency, the Clients page matches the report's
+      **Check: Clients** "Imported" column.
+- [ ] The partner balance matches **Check: Partners**.
+- [ ] New charges from first start match the **Catch-up billing** list, and nothing
+      else.
+- [ ] **Requests:** the count matches. One imported thread shows the right order and
+      attachments. One downloaded file's sha256 matches **Check: Files**.
+- [ ] Take the first backup and copy it off the host:
+      `docker exec else /else backup /data/backups/first-day`.
 
 ## Rollback
 
-Rollback is possible at any point before new data is written in the rewrite. After
-that, new payments or requests would have to be re-entered in legacy by hand.
+Rollback is clean until someone writes new data in the rewrite. After that, the new
+entries must be re-entered in legacy by hand.
 
-1. In `<new-dir>`, run `docker compose down`. Keep the volume for diagnosis.
-2. Point the reverse proxy back at the legacy port.
-3. Start legacy:
+```sh
+cd <new-dir> && docker compose down          # keeps /opt/else-next for diagnosis
+cd <legacy-dir> && docker compose up -d      # roisey-else-legacy:final, untouched data
+```
 
-   ```sh
-   cd <legacy-dir> && docker compose up -d
-   ```
+If the pinned image is gone, run
+`gunzip -c /root/roisey-else-legacy-final.tar.gz | docker load` first. If the legacy
+data is lost, restore the `backups/final` bundle with the legacy `make restore`.
 
-   It uses `image: roisey-else-legacy:final` from step 0. If that image is gone, load it
-   with `gunzip -c roisey-else-legacy-final.tar.gz | docker load`.
-4. Legacy starts on its untouched `roisey-else-data` volume. If that volume was lost,
-   restore `legacy-final.db` (check it with `sha256sum -c`) or the legacy checkpoint.
-
-To roll the rewrite back to an earlier build, set `ELSE_TAG` to an earlier `sha-…` tag
-and run `docker compose up -d`.
+To run an earlier rewrite build, set `ELSE_TAG` to an earlier `sha-…` tag and run
+`docker compose up -d`.

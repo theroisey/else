@@ -51,7 +51,7 @@ else import --from <legacy.db> --data <dir> # read-only legacy import, see docs/
 
 Backups are manual: `docker compose exec else /else backup /data/backups/<name>`.
 
-Switching production from the legacy app: [docs/cutover.md](docs/cutover.md). Pin `ELSE_TAG` to an immutable `sha-<12 hex>` tag in production; `latest` moves on every push to `main`.
+Switching production from the legacy app: [docs/cutover.md](docs/cutover.md). Behind an existing reverse proxy and mail relay, use `deploy/proxied/docker-compose.yml`. Pin `ELSE_TAG` to an immutable `sha-<12 hex>` tag in production; `latest` moves on every push to `main`.
 
 ## Development
 

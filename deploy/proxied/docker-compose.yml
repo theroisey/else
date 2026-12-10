@@ -1,0 +1,54 @@
+# Production stack behind an existing reverse proxy and internal mail relay.
+#
+# The reverse proxy reaches the app by its container name on PROXY_NETWORK, so no port
+# is published. Login codes go through a trusted relay on MAIL_NETWORK: it accepts mail
+# by source IP, so the app keeps a fixed IP there, and the relay's host name resolves to
+# its internal IP. Every host-specific value lives in .env next to this file; see
+# docs/cutover.md.
+name: else-next
+
+services:
+  else:
+    image: ghcr.io/theroisey/else:${ELSE_TAG:?pin ELSE_TAG to a sha- tag}
+    container_name: ${CONTAINER_NAME:-else}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - data:/data
+    extra_hosts:
+      - "${SMTP_HOST:?set SMTP_HOST}:${MAIL_RELAY_IP:?set MAIL_RELAY_IP}"
+    networks:
+      proxy: {}
+      mail:
+        ipv4_address: ${MAIL_SENDER_IP:?set MAIL_SENDER_IP}
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
+      COOKIE_SECURE: "true"
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Istanbul}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:?set SMTP_PORT}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM}
+      # The reverse proxy appends the client address to X-Forwarded-For.
+      TRUST_PROXY: "true"
+
+volumes:
+  data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_PATH:?set DATA_PATH}
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:?set PROXY_NETWORK}
+    external: true
+  mail:
+    name: ${MAIL_NETWORK:?set MAIL_NETWORK}
+    external: true

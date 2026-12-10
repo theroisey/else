@@ -37,3 +37,22 @@
 
 - Decide the server, the domain and the `sha-` tag to run.
 - Run the runbook. The dry run in step 1 is the rehearsal of every command against the real backup.
+
+## Follow-up: the production host layout (#29)
+
+An inspection of the host (read-only) showed:
+- the reverse proxy reaches the app by its container name on a shared network;
+- login mail goes through a trusted relay that accepts the app's fixed internal IP;
+- the legacy database is in WAL mode.
+
+Changes:
+- `deploy/proxied/docker-compose.yml`:
+  - no published port;
+  - external proxy and mail networks;
+  - a fixed mail-network IP;
+  - `extra_hosts` maps the relay host name to its internal IP;
+  - bind-mounted data directory.
+  - Every host value comes from `.env`, because the repository is public.
+- `docs/cutover.md`:
+  - The source is the legacy app's own online `backup` command. Its `database.sqlite3` is in rollback-journal mode, so the importer reads it directly.
+  - The import runs as `docker run --network none`, so it cannot take the fixed IP or the proxy name while legacy runs.
