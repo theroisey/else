@@ -25,3 +25,5 @@ export const surfPartnerEmail = (project) => `partner-surf-${project}@else.test`
 export const surfClientEmail = (project) => `client-surf-${project}@else.test`;
 /** A sixth admin per project for the visual pass. */
 export const visAdminEmail = (project) => `vis-admin-${project}@else.test`;
+/** A seventh admin per project for the motion checks. */
+export const motionAdminEmail = (project) => `motion-admin-${project}@else.test`;

@@ -5,6 +5,7 @@ import { useCharge, useWrite, type Charge } from "../../api/money";
 import { formatMinor } from "../../money";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
+import { useLast } from "../../ui/useLast";
 import { Icon } from "../../ui/Icon";
 import { useToast } from "../../ui/Toast";
 import { Cav, ChargeBadge, chargeTitle, fd, roleOf, useErrorToast } from "../common";
@@ -14,14 +15,17 @@ import { t } from "../../i18n";
 
 /** Demo `A.charge`: summary, payments and refunds, and admin actions. */
 export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; onClose: () => void }) {
-  const { data: ch } = useCharge(id);
+  const { data } = useCharge(id);
+  // Open only once this id has loaded; keep the last charge while the dialog animates closed.
+  const live = id && data?.id === id ? data : null;
+  const ch = useLast(live);
   const admin = roleOf(me) === "admin" && !me.view_as;
   const toast = useToast();
   const fail = useErrorToast();
   const cancel = useWrite<object, Charge>("POST");
   const [paying, setPaying] = useState(false);
   const [refunding, setRefunding] = useState(false);
-  if (!ch || !id)
+  if (!ch)
     return (
       <Dialog open={false} title="" onClose={onClose}>
         {null}
@@ -41,7 +45,7 @@ export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; o
   return (
     <>
       <Dialog
-        open={!paying && !refunding}
+        open={!!live && !paying && !refunding}
         title={chargeTitle(ch)}
         onClose={onClose}
         footer={
@@ -132,7 +136,7 @@ export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; o
       {admin && (
         <>
           <PayDialog
-            open={paying}
+            open={!!live && paying}
             charge={ch}
             onClose={() => {
               setPaying(false);
@@ -140,7 +144,7 @@ export function ChargeDialog({ me, id, onClose }: { me: Me; id: string | null; o
             }}
           />
           <RefundDialog
-            charge={refunding ? ch : null}
+            charge={live && refunding ? ch : null}
             onClose={() => {
               setRefunding(false);
               onClose();

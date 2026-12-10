@@ -42,7 +42,7 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
   };
   return (
     <div className="tw">
-      {editing && <EmailDialog user={editing} onClose={() => setEditing(null)} />}
+      <EmailDialog user={editing} onClose={() => setEditing(null)} />
       <table className="stack">
         <thead>
           <tr>

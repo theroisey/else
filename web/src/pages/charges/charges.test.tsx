@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { meAs, mockApi, renderAt } from "../../test-utils";
 import { ChargesPage } from "./ChargesPage";
@@ -132,5 +133,26 @@ describe("ChargesPage in German", () => {
     } finally {
       setLocale("tr");
     }
+  });
+});
+
+describe("ChargeDialog closing", () => {
+  it("keeps its content while it animates closed", async () => {
+    mockApi({ "GET /api/charges/k1": charge });
+    function Harness() {
+      const [id, setId] = useState<string | null>("k1");
+      return (
+        <>
+          <button onClick={() => setId(null)}>kapat</button>
+          <ChargeDialog me={meAs("admin")} id={id} onClose={() => setId(null)} />
+        </>
+      );
+    }
+    renderAt("/", "/", <Harness />);
+    expect((await screen.findAllByText("Ek tasarım")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByText("kapat"));
+    const closing = document.querySelector("dialog.closing");
+    expect(closing).not.toBeNull();
+    expect(closing).toHaveTextContent("Ek tasarım");
   });
 });

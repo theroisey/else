@@ -186,7 +186,7 @@ export function ClientPage({ me }: { me: Me }) {
       <NewRequestDialog open={opening} me={me} clientId={c.id} onClose={() => setOpening(false)} />
       {role === "admin" && (
         <>
-          <NewClientDialog key={c.id + String(editing)} open={editing} onClose={() => setEditing(false)} client={c} />
+          <NewClientDialog key={c.id} open={editing} onClose={() => setEditing(false)} client={c} />
           <NewServiceDialog open={adding} onClose={() => setAdding(false)} clientId={c.id} />
           <ServiceDialog id={managing} onClose={() => setManaging(null)} />
         </>

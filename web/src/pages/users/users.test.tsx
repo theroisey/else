@@ -72,10 +72,12 @@ describe("Users", () => {
     const calls = api({ "POST /api/users": u("n1", "Yeni Kişi", "client", "invited", ["A", "Alfa Kozmetik"]) });
     renderAt("/users", "/users", <UsersPage me={meAs("admin")} />);
     fireEvent.click(await screen.findByRole("button", { name: "Davet et" }));
-    fireEvent.change(screen.getByLabelText("Ad soyad"), { target: { value: "Yeni Kişi" } });
-    fireEvent.change(screen.getByLabelText("E-posta"), { target: { value: "yeni@x.test" } });
-    expect(screen.getByText("Kişi bu adrese gelen kodla giriş yapar.")).toBeInTheDocument();
-    await screen.findByText("Yalnızca müşteri rolü için.");
+    // The closed email dialog has an "E-posta" field too: ask the invite dialog.
+    const invite = within(screen.getByRole("dialog", { name: "Kullanıcı davet et" }));
+    fireEvent.change(invite.getByLabelText("Ad soyad"), { target: { value: "Yeni Kişi" } });
+    fireEvent.change(invite.getByLabelText("E-posta"), { target: { value: "yeni@x.test" } });
+    expect(invite.getByText("Kişi bu adrese gelen kodla giriş yapar.")).toBeInTheDocument();
+    await invite.findByText("Yalnızca müşteri rolü için.");
     fireEvent.click(screen.getByRole("button", { name: "Davet gönder" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({

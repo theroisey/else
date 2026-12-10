@@ -4,6 +4,7 @@ import { useWrite, type Charge } from "../../api/money";
 import { exponentOf, formatMinor, parseMinor } from "../../money";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
+import { useLast } from "../../ui/useLast";
 import { Icon } from "../../ui/Icon";
 import { MoneyField, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
@@ -11,7 +12,9 @@ import { Cav, chargeTitle, fd, todayIso, useErrorToast } from "../common";
 import { t } from "../../i18n";
 
 /** Demo `A.refund`. A refund belongs to one payment; the newest refundable payment is preselected. */
-export function RefundDialog({ charge, onClose }: { charge: Charge | null; onClose: () => void }) {
+export function RefundDialog({ charge: subject, onClose }: { charge: Charge | null; onClose: () => void }) {
+  // Keep the last charge while the dialog animates closed.
+  const charge = useLast(subject);
   const toast = useToast();
   const fail = useErrorToast();
   const w = useWrite<object, Charge>("POST");
@@ -63,7 +66,7 @@ export function RefundDialog({ charge, onClose }: { charge: Charge | null; onClo
 
   return (
     <Dialog
-      open
+      open={!!subject}
       title={t("charge.enterRefund")}
       onClose={onClose}
       footer={
