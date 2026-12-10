@@ -19,11 +19,12 @@ Never copy customer data into the repository, an issue, a log or CI.
 
 ## 2. Dry run into a scratch directory
 
-Put `legacy-clean.db` where the container can read it (for example `/data/legacy/`),
-then run:
+Mount `legacy-clean.db` read-only into a one-off container and import into a scratch
+directory. The image's entrypoint is `/else`, so the command starts with `import`:
 
 ```sh
-docker compose run --rm else /else import --from /data/legacy/legacy-clean.db --data /data/import-try-1
+docker compose run --rm -v "$PWD/legacy-clean.db":/legacy/legacy-clean.db:ro \
+  else import --from /legacy/legacy-clean.db --data /data/import-try-1
 ```
 
 The command prints counts and the report path only. Exit codes:

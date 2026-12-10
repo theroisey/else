@@ -71,6 +71,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push latest
+      - name: Push latest and an immutable tag
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: docker push "ghcr.io/theroisey/else:latest"
+        # `sha-<12>` never moves, so a deployment can pin ELSE_TAG and roll back to it.
+        run: |
+          tag="ghcr.io/theroisey/else:sha-${GITHUB_SHA::12}"
+          docker tag "ghcr.io/theroisey/else:latest" "$tag"
+          docker push "ghcr.io/theroisey/else:latest"
+          docker push "$tag"
