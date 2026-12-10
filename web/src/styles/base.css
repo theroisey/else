@@ -66,8 +66,9 @@ h2{font:600 20px/1.2 var(--serif);margin:0;letter-spacing:0}
 .ibtn .dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--da);box-shadow:0 0 0 2px var(--card)}
 .content{padding:38px 40px 120px;max-width:1260px;width:100%;margin:0 auto;outline:none}
 
-.enter>*{animation:rise .5s var(--ease) both}
-.enter>*:nth-child(2){animation-delay:.05s}.enter>*:nth-child(3){animation-delay:.1s}.enter>*:nth-child(4){animation-delay:.15s}.enter>*:nth-child(n+5){animation-delay:.2s}
+/* Dialogs a page renders are children of main too: they keep their own open/close motion. */
+.enter>:not(dialog){animation:rise .5s var(--ease) both}
+.enter>:not(dialog):nth-child(2){animation-delay:.05s}.enter>:not(dialog):nth-child(3){animation-delay:.1s}.enter>:not(dialog):nth-child(4){animation-delay:.15s}.enter>:not(dialog):nth-child(n+5){animation-delay:.2s}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* Sayfa başlığı: altında çift kılçizgi + pirinç elmas */

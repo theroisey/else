@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { CODE_FILE, visAdminEmail } from "./paths.mjs";
+import { CODE_FILE, motionAdminEmail, visAdminEmail } from "./paths.mjs";
 
 const ORIGIN = "http://127.0.0.1:18090";
 
@@ -64,4 +64,47 @@ test("every page plays its entry animation, also when its data arrives late", as
     await page.waitForTimeout(300);
     expect(await entry(page), path).toEqual({ enter: true, first: "rise" });
   }
+});
+
+/** Per animation frame, the opacity of the open dialog ("-" once it is gone). */
+async function dialogFrames(page: Page, act: () => Promise<void>, ms: number) {
+  await page.evaluate((ms) => {
+    const w = window as unknown as { __f: string[] };
+    w.__f = [];
+    const t0 = performance.now();
+    const tick = () => {
+      const d = document.querySelector("dialog[open]");
+      w.__f.push(d ? getComputedStyle(d).opacity : "-");
+      if (performance.now() - t0 < ms) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, ms);
+  await act();
+  await page.waitForTimeout(ms + 100);
+  return page.evaluate(() => (window as unknown as { __f: string[] }).__f.filter((f) => f !== "-").map(Number));
+}
+
+test("a page's dialog fades in without a flash and fades out before it closes", async ({ page }, info) => {
+  await signIn(page, motionAdminEmail(info.project.name));
+  await page.goto("/clients");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#splash").waitFor({ state: "detached" });
+  await page.waitForTimeout(700);
+  const open = await dialogFrames(
+    page,
+    () =>
+      page
+        .getByRole("button", { name: /Yeni müşteri/ })
+        .first()
+        .click(),
+    500,
+  );
+  // The page-entry delay must not reach the dialog: no fully opaque first frame.
+  expect(open[0], open.join(",")).toBeLessThan(0.6);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector("dialog[open]")!).animationDelay)).toBe("0s");
+  const close = await dialogFrames(page, () => page.keyboard.press("Escape"), 400);
+  expect(
+    close.some((o) => o > 0.05 && o < 0.95),
+    close.join(","),
+  ).toBe(true);
 });

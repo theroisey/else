@@ -13,6 +13,8 @@ type Props = {
 };
 
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+/** Fallback when no `animationend` arrives (a busy tab, or no CSS): `dOut` runs 200 ms. */
+const EXIT_MS = 260;
 
 /** Modal `<dialog>` with the demo's double frame and open/close animation. */
 export function Dialog({ open, title, sub, onClose, children, footer }: Props) {
@@ -23,20 +25,32 @@ export function Dialog({ open, title, sub, onClose, children, footer }: Props) {
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) {
+    if (open) {
+      // Also when it reopens during its exit: the close timer is gone, so drop `closing`.
       setClosing(false);
-      d.showModal?.();
-    } else if (!open && d.open) {
+      if (!d.open) d.showModal?.();
+    } else if (d.open) {
       if (reduced()) {
         d.close();
         return;
       }
       setClosing(true);
-      const tm = setTimeout(() => {
+      // Close when the exit animation really ends, so a slow frame never cuts it short.
+      const finish = () => {
+        clearTimeout(tm);
+        d.removeEventListener("animationend", onEnd);
         setClosing(false);
         d.close();
-      }, 170);
-      return () => clearTimeout(tm);
+      };
+      const onEnd = (e: AnimationEvent) => {
+        if (e.target === d && e.animationName === "dOut") finish();
+      };
+      const tm = setTimeout(finish, EXIT_MS);
+      d.addEventListener("animationend", onEnd);
+      return () => {
+        clearTimeout(tm);
+        d.removeEventListener("animationend", onEnd);
+      };
     }
   }, [open]);
 

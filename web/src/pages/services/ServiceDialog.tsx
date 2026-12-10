@@ -4,6 +4,7 @@ import { useService, useWrite, type Service } from "../../api/money";
 import { exponentOf, formatMinor, parseMinor, parseShare } from "../../money";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
+import { useLast } from "../../ui/useLast";
 import { MoneyField, TextField } from "../../ui/Form";
 import { Icon } from "../../ui/Icon";
 import { useToast } from "../../ui/Toast";
@@ -12,7 +13,10 @@ import { t } from "../../i18n";
 
 /** Demo `A.svc`: price history, a new price from a month's 1st, pause, resume and end. */
 export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const { data: s } = useService(id);
+  const { data } = useService(id);
+  // Open only once this id has loaded; keep the last service while the dialog animates closed.
+  const live = id && data?.id === id ? data : null;
+  const s = useLast(live);
   const toast = useToast();
   const fail = useErrorToast();
   const price = useWrite<object, Service>("POST");
@@ -69,11 +73,13 @@ export function ServiceDialog({ id, onClose }: { id: string | null; onClose: () 
   };
 
   const summary = `${formatMinor(cur.amount, cur.currency)}${s.frequency === "monthly" ? " / ay" : ""}${
-    hasPartner ? ` · ${t("service.partnerShareOf", { name: cur.partner_name ?? "", amount: formatMinor(cur.partner_share ?? 0, cur.currency) })}` : ""
+    hasPartner
+      ? ` · ${t("service.partnerShareOf", { name: cur.partner_name ?? "", amount: formatMinor(cur.partner_share ?? 0, cur.currency) })}`
+      : ""
   }`;
   return (
     <Dialog
-      open={!!id}
+      open={!!live}
       title={s.name}
       onClose={onClose}
       footer={

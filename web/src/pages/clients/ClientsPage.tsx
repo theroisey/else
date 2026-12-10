@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { faBuilding, faPlus } from "@fortawesome/free-solid-svg-icons";
 import type { Me } from "../../api/client";
@@ -131,6 +131,11 @@ function Row({
 /** Demo `A.newClient` and `A.editClient`. */
 export function NewClientDialog({ open, onClose, client }: { open: boolean; onClose: () => void; client?: Client }) {
   const [name, setName] = useState(client?.name ?? "");
+  // Each opening starts from the saved name; the dialog stays mounted to animate closed.
+  const savedName = client?.name ?? "";
+  useEffect(() => {
+    if (open) setName(savedName);
+  }, [open, savedName]);
   const nav = useNavigate();
   const toast = useToast();
   const fail = useErrorToast();
