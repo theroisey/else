@@ -27,3 +27,5 @@ export const surfClientEmail = (project) => `client-surf-${project}@else.test`;
 export const visAdminEmail = (project) => `vis-admin-${project}@else.test`;
 /** A seventh admin per project for the motion checks. */
 export const motionAdminEmail = (project) => `motion-admin-${project}@else.test`;
+/** An eighth admin per project for the shell chrome checks. */
+export const chromeAdminEmail = (project) => `chrome-admin-${project}@else.test`;

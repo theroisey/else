@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router";
+import { ScrollReset } from "./shell/ScrollReset";
 import { useMe, type Me } from "./api/client";
 import { LoginPage } from "./auth/LoginPage";
 import { TasksPage } from "./pages/tasks/TasksPage";
@@ -96,11 +97,14 @@ export function App() {
 
   if (isPending) return null;
   return (
-    <Routes>
-      <Route path="/login" element={me ? <Navigate to="/" replace /> : <LoginPage />} />
-      <Route path="/" element={me ? <Page me={me} /> : <Navigate to="/login" replace />} />
-      <Route path="/:page" element={me ? <Page me={me} /> : <Navigate to="/login" replace />} />
-      <Route path="/:page/:id" element={me ? <Page me={me} /> : <Navigate to="/login" replace />} />
-    </Routes>
+    <>
+      <ScrollReset />
+      <Routes>
+        <Route path="/login" element={me ? <Navigate to="/" replace /> : <LoginPage />} />
+        <Route path="/" element={me ? <Page me={me} /> : <Navigate to="/login" replace />} />
+        <Route path="/:page" element={me ? <Page me={me} /> : <Navigate to="/login" replace />} />
+        <Route path="/:page/:id" element={me ? <Page me={me} /> : <Navigate to="/login" replace />} />
+      </Routes>
+    </>
   );
 }

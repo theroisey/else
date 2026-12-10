@@ -13,6 +13,7 @@ import {
   surfAdminEmail,
   visAdminEmail,
   motionAdminEmail,
+  chromeAdminEmail,
   workAdminEmail,
 } from "./paths.mjs";
 
@@ -42,6 +43,7 @@ for (const p of PROJECTS) {
   execFileSync(bin, ["create-admin", "--email", surfAdminEmail(p), "--name", `Ebru Yüzey ${p}`, "--force"], { env, stdio: "inherit" });
   execFileSync(bin, ["create-admin", "--email", visAdminEmail(p), "--name", `Vera Görsel ${p}`, "--force"], { env, stdio: "inherit" });
   execFileSync(bin, ["create-admin", "--email", motionAdminEmail(p), "--name", `Mert Hareket ${p}`, "--force"], { env, stdio: "inherit" });
+  execFileSync(bin, ["create-admin", "--email", chromeAdminEmail(p), "--name", `Cem Çerçeve ${p}`, "--force"], { env, stdio: "inherit" });
 }
 const child = spawn(bin, ["serve"], { env, stdio: "inherit" });
 const stop = () => child.kill("SIGINT");

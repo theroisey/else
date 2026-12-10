@@ -15,3 +15,4 @@ export declare function surfPartnerEmail(project: string): string;
 export declare function surfClientEmail(project: string): string;
 export declare function visAdminEmail(project: string): string;
 export declare function motionAdminEmail(project: string): string;
+export declare function chromeAdminEmail(project: string): string;
