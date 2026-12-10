@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { faBell, faChevronRight, faEllipsis, faEye, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
@@ -30,16 +30,6 @@ function Avatar({ name, role }: { name: string; role: Me["role"] }) {
   );
 }
 
-/** Route key: animations play only when it changes (demo `anim` fix). */
-function useFresh(key: string) {
-  const last = useRef<string | null>(null);
-  const fresh = last.current !== key;
-  useEffect(() => {
-    last.current = key;
-  });
-  return fresh;
-}
-
 export function Shell({ me, page, children }: { me: Me; page: string; children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -56,7 +46,6 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const fresh = useFresh(location.pathname);
   const viewed = me.view_as;
   const role = viewed?.role ?? me.role;
   const nav = navFor(role);
@@ -80,7 +69,10 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
   const sub = [t(`role.${who.role}`), who.client_name].filter(Boolean).join(" · ");
 
   return (
-    <div id="app-root" className={fresh ? "anim" : undefined}>
+    // `anim` and `enter` stay on: `main` is keyed by the route, so a new page mounts fresh
+    // nodes that animate once, also when their data arrives later. A re-render keeps the
+    // same nodes and does not replay anything.
+    <div id="app-root" className="anim">
       {viewed && (
         <div className="viewas">
           <Icon icon={faEye} />
@@ -143,7 +135,7 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
               <Icon icon={faBell} />
             </button>
           </div>
-          <main key={location.pathname} className={`content${fresh ? " enter" : ""}`} id="main" tabIndex={-1}>
+          <main key={location.pathname} className="content enter" id="main" tabIndex={-1}>
             {children}
           </main>
         </div>
