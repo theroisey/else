@@ -4,7 +4,7 @@ import type { Reminder } from "../../api/work";
 import { useWrite } from "../../api/money";
 import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
-import { roleOf, short, useErrorToast, when } from "../common";
+import { roleOf, useErrorToast, when } from "../common";
 import { t } from "../../i18n";
 
 /**
@@ -39,7 +39,7 @@ export function ReminderRows({ list, me }: { list: Reminder[]; me: Me }) {
             <div>
               <div className="t">{h.text}</div>
               <div className="d">
-                {h.client_name ? `${short(h.client_name)} · ` : ""}
+                {h.client_name ? `${h.client_name} · ` : ""}
                 {h.owner_name}
               </div>
             </div>

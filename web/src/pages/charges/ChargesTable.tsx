@@ -3,7 +3,7 @@ import type { Charge } from "../../api/money";
 import { formatMinor } from "../../money";
 import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
-import { ChargeBadge, chargeTitle, fd, short } from "../common";
+import { ChargeBadge, chargeTitle, fd } from "../common";
 import { t } from "../../i18n";
 
 /** Demo `chargeTable`. */
@@ -41,7 +41,7 @@ export function ChargesTable({
               </td>
               {showClient && (
                 <td data-l={t("role.client")}>
-                  <b>{short(c.client_name)}</b>
+                  <b>{c.client_name}</b>
                 </td>
               )}
               <td data-l={t("common.description")}>{chargeTitle(c)}</td>

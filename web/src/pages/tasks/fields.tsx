@@ -3,7 +3,6 @@ import type { Me } from "../../api/client";
 import { useClients } from "../../api/money";
 import { useAssignees } from "../../api/work";
 import { SelectField } from "../../ui/Form";
-import { short } from "../common";
 import { t } from "../../i18n";
 
 /** "Kime": admins and partners for an admin, only the caller for a partner. */
@@ -32,10 +31,7 @@ export function ClientField({ value, onChange }: { value: string; onChange: (v: 
       name="c"
       value={value}
       onChange={onChange}
-      options={[
-        { value: "", label: t("common.none") },
-        ...clients.filter((c) => !c.archived).map((c) => ({ value: c.id, label: short(c.name) })),
-      ]}
+      options={[{ value: "", label: t("common.none") }, ...clients.filter((c) => !c.archived).map((c) => ({ value: c.id, label: c.name }))]}
     />
   );
 }

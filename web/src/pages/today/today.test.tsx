@@ -113,6 +113,9 @@ describe("Today", () => {
     expect(await within(owe).findByText("€120,00")).toBeInTheDocument();
     expect(await screen.findByText("Sepet hatası")).toBeInTheDocument();
     expect(screen.queryByText("Çalışan iş")).not.toBeInTheDocument();
+    // Client names are shown in full, never cut to their first word.
+    expect(screen.getByText("Alfa Kozmetik")).toBeInTheDocument();
+    expect(screen.getByText(/#1004 · Alfa Kozmetik ·/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ödeme gir" })).toBeInTheDocument();
   });
 

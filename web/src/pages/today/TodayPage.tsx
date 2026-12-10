@@ -69,7 +69,7 @@ function RequestRows({ list }: { list: RequestRow[] }) {
             <div style={{ minWidth: 0 }}>
               <div className="t">{r.title}</div>
               <div className="d">
-                #{r.number} · {short(r.client_name)} · {r.target === "dev" ? t("req.software") : t("role.partner")}
+                #{r.number} · {r.client_name} · {r.target === "dev" ? t("req.software") : t("role.partner")}
               </div>
             </div>
           </div>
@@ -92,7 +92,7 @@ function OverdueRows({ list, onOpen }: { list: Charge[]; onOpen: (c: Charge) => 
           <div className="lm">
             <Cav name={c.client_name} />
             <div style={{ minWidth: 0 }}>
-              <div className="t">{short(c.client_name)}</div>
+              <div className="t">{c.client_name}</div>
               <div className="d">{chargeTitle(c)}</div>
             </div>
           </div>

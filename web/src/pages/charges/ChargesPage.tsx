@@ -10,7 +10,7 @@ import { Empty } from "../../ui/Empty";
 import { SelectField } from "../../ui/Form";
 import { Icon } from "../../ui/Icon";
 import { Kpi } from "../../ui/Kpi";
-import { Card, chargeTitle, fd, Head, roleOf, short, todayIso } from "../common";
+import { Card, chargeTitle, fd, Head, roleOf, todayIso } from "../common";
 import { ChargeDialog } from "./ChargeDialog";
 import { ChargesTable } from "./ChargesTable";
 import { NewChargeDialog } from "./NewChargeDialog";
@@ -78,7 +78,7 @@ function AdminCharges({ me }: { me: Me }) {
           name="cl"
           value={f.client_id ?? ""}
           onChange={(v) => setF({ ...f, client_id: v || undefined })}
-          options={[{ value: "", label: t("common.all") }, ...clients.map((c) => ({ value: c.id, label: short(c.name) }))]}
+          options={[{ value: "", label: t("common.all") }, ...clients.map((c) => ({ value: c.id, label: c.name }))]}
         />
         <div className="ftotal">
           <div className="small muted">{t("charge.totalRemaining", { n: rows.length })}</div>

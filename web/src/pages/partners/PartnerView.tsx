@@ -4,7 +4,7 @@ import { formatMinor } from "../../money";
 import { Badge } from "../../ui/Badge";
 import { Icon } from "../../ui/Icon";
 import { Kpi } from "../../ui/Kpi";
-import { Card, fd, ServiceBadge, short } from "../common";
+import { Card, fd, ServiceBadge } from "../common";
 import { t } from "../../i18n";
 
 /** Balance wording per sign (demo `partnerView`). */
@@ -60,7 +60,7 @@ export function PartnerView({ p, own }: { p: PartnerDetail; own: boolean }) {
                 {p.services.map((s, i) => (
                   <tr key={i}>
                     <td data-l={t("role.client")}>
-                      <b>{short(s.client_name)}</b>
+                      <b>{s.client_name}</b>
                     </td>
                     <td data-l={t("service.service")}>{s.name}</td>
                     <td className="num" data-l={t("money.amount")}>
@@ -71,7 +71,9 @@ export function PartnerView({ p, own }: { p: PartnerDetail; own: boolean }) {
                       <b>{formatMinor(s.partner_share, s.currency)}</b>
                       <div className="sub">%{Math.round((s.partner_share * 100) / s.amount)}</div>
                     </td>
-                    <td data-l={t("common.status")}>{s.former ? <Badge>{t("partner.handedOver")}</Badge> : <ServiceBadge status={s.status} />}</td>
+                    <td data-l={t("common.status")}>
+                      {s.former ? <Badge>{t("partner.handedOver")}</Badge> : <ServiceBadge status={s.status} />}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -107,7 +109,7 @@ export function PartnerView({ p, own }: { p: PartnerDetail; own: boolean }) {
                             ? l.kind === "to_partner"
                               ? t("partner.toPartner")
                               : t("partner.toRoisey")
-                            : `${short(l.client_name)} · ${l.description}`}
+                            : `${l.client_name} · ${l.description}`}
                         </b>
                         <div className="sub">
                           {move

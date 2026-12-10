@@ -4,7 +4,7 @@ import type { Service } from "../../api/money";
 import { formatMinor } from "../../money";
 import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
-import { Av, fd, ServiceBadge, short } from "../common";
+import { Av, fd, ServiceBadge } from "../common";
 import { t } from "../../i18n";
 
 /** Demo `svcTable`. */
@@ -44,7 +44,7 @@ export function ServicesTable({
             <tr key={s.id}>
               {showClient && (
                 <td data-l={t("role.client")}>
-                  <b>{short(s.client_name)}</b>
+                  <b>{s.client_name}</b>
                 </td>
               )}
               <td data-l={t("service.service")}>

@@ -4,7 +4,7 @@ import type { Task } from "../../api/work";
 import { useWrite } from "../../api/money";
 import { Empty } from "../../ui/Empty";
 import type { Me } from "../../api/client";
-import { daysBetween, fd, roleOf, short, todayIso, useErrorToast } from "../common";
+import { daysBetween, fd, roleOf, todayIso, useErrorToast } from "../common";
 import { t } from "../../i18n";
 
 /** Demo `taskRows`: a checkbox, the client and assignee line, and the due text. */
@@ -37,7 +37,7 @@ export function TaskRows({ list, me }: { list: Task[]; me: Me }) {
               <div style={{ minWidth: 0 }}>
                 <div className="t">{task.title}</div>
                 <div className="d">
-                  {task.client_name ? `${short(task.client_name)} · ` : ""}
+                  {task.client_name ? `${task.client_name} · ` : ""}
                   {task.assignee_name}
                   {task.request_id && (
                     <>

@@ -8,7 +8,7 @@ import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { Seg } from "../../ui/Seg";
-import { Av, Card, fd, Head, roleOf, short } from "../common";
+import { Av, Card, fd, Head, roleOf } from "../common";
 import { ReqBadge } from "./labels";
 import { NewRequestDialog } from "./NewRequestDialog";
 
@@ -99,7 +99,7 @@ export function RequestTable({ list, showClient = true }: { list: RequestRow[]; 
                   )}
                 </div>
               </td>
-              {showClient && <td data-l={t("role.client")}>{short(r.client_name)}</td>}
+              {showClient && <td data-l={t("role.client")}>{r.client_name}</td>}
               <td data-l={t("req.to")}>{r.target === "dev" ? t("req.dev") : r.partner_name}</td>
               <td data-l={t("common.status")}>
                 <ReqBadge status={r.status} />
