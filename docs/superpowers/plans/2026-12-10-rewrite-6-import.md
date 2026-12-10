@@ -401,3 +401,15 @@ These are fixed here, and each one shows up as a report line.
   - `npm run typecheck && npm test`;
   - the e2e run.
 - [ ] **Step 5: Commit** `docs(import): operator runbook and end-to-end rehearsal`.
+
+## Execution notes (deviations found while building)
+
+- **Placeholder emails** use the full legacy id (`partner-<id>@placeholder.invalid`). An 8-character prefix collided in the fixture, and could collide in real data.
+- **Unknown collector:**
+  - The legacy trigger `commercial_payment_collector` refuses a NULL collector on period collections. Such rows exist only from before that column existed.
+  - On manual collections, NULL is the normal value. "Unknown collector" is therefore noted only when the charge has a partner.
+  - The same trigger makes a partner collection without a period partner impossible. The check stays as a guard.
+- **The legacy ledger triggers** (`payments_apply`, `reversals_apply`, `collections_ledger`) keep `paid_minor` equal to net paid. The fixture inserts through them, with `exact_sum` implemented in the test support.
+- **The `C-partner-refund` case** is collection `K_P3`: partner-collected 80000, reversed 40000, settled 15000 back. Every amount in the fixture is in `tests/support/legacy.rs`.
+- **Task order:** Task 7 (requests) was built before Task 6 (work), because tasks reference requests.
+- **The email edit dialog** mounts only while editing. `Dialog` always renders its children, so a mounted-but-closed dialog would duplicate the field label on the page.
