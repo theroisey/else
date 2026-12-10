@@ -73,7 +73,7 @@ struct Inner {
 
 /// `recursive_triggers` makes REPLACE-conflict deletions fire the append-only
 /// DELETE triggers, so `INSERT OR REPLACE` cannot rewrite money history.
-fn configure(conn: &Connection) -> rusqlite::Result<()> {
+pub fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.busy_timeout(Duration::from_millis(5000))?;
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;

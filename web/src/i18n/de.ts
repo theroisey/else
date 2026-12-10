@@ -584,4 +584,7 @@ export const de: Record<Key, string> = {
   "file.mb": "{n} MB",
   "file.kb": "{n} KB",
   "service.noneTable": "Keine Leistungen.",
+  "err.email_locked": "Die E-Mail-Adresse kann nur geändert werden, solange die Person eingeladen ist.",
+  "user.editEmail": "E-Mail ändern",
+  "user.emailSaved": "E-Mail gespeichert",
 };

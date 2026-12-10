@@ -9,6 +9,7 @@ pub mod domain;
 pub mod error;
 pub mod files;
 pub mod idempotency;
+pub mod import;
 pub mod jobs;
 pub mod notify;
 pub mod push;
