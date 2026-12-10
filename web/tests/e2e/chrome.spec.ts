@@ -36,6 +36,24 @@ test("a new page starts at its top, and the mobile header hides what scrolls und
       return { position: getComputedStyle(top).position, top: r.top, width: r.width, vw: innerWidth };
     });
     expect(bar).toEqual({ position: "fixed", top: 0, width: bar.vw, vw: bar.vw });
+    // On iPhone the status-bar strip above the viewport still shows scrolled content; the header's
+    // own background reaches up over it.
+    const cover = await page.evaluate(() => {
+      const top = document.querySelector(".top")!;
+      const st = getComputedStyle(top, "::before");
+      return {
+        content: st.content,
+        position: st.position,
+        bottom: st.bottom,
+        height: parseFloat(st.height),
+        bg: st.backgroundColor,
+        own: getComputedStyle(top).backgroundColor,
+      };
+    });
+    expect(cover.content).not.toBe("none");
+    expect(cover.position).toBe("absolute");
+    expect(cover.height).toBeGreaterThanOrEqual(100);
+    expect(cover.bg).toBe(cover.own);
   }
 
   const nav = mobile ? page.locator(".bnav button") : page.locator(".side button.nav");

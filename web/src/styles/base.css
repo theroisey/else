@@ -369,6 +369,9 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 42px)}
   /* Opaque and fixed at the top edge: Safari 26 on iPhone fills the status-bar strip with the colour
      of a fixed top bar (not a sticky one). With viewport-fit=cover it also pads over the safe area. */
   .top{position:fixed;left:0;right:0;top:0;padding:env(safe-area-inset-top,0px) 16px 0;height:calc(66px + env(safe-area-inset-top,0px));background:var(--bg);backdrop-filter:none}
+  /* The iPhone home-screen app draws scrolled content in the status-bar strip above the viewport and
+     does not tint it from the header; the header's own paper reaches up over that strip. */
+  .top::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:120px;background:inherit;pointer-events:none}
   .main{padding-top:calc(66px + env(safe-area-inset-top,0px))}
   .meta{top:84px}
   .shell{grid-template-columns:minmax(0,1fr)}
