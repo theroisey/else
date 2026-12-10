@@ -26,34 +26,29 @@ test("a new page starts at its top, and the mobile header hides what scrolls und
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(800);
 
   if (mobile) {
-    const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".top")!).backgroundColor);
-    // Fully opaque: no alpha channel below 1 (rgba(..., a) or color(srgb ... / a)).
-    expect(bg, bg).not.toMatch(/rgba\(|\/\s*0?\.\d/);
-    // Safari 26 on iPhone tints the status-bar strip only from a fixed bar at the top edge.
+    // A floating frosted capsule: fixed, inset from the edges, fully rounded, blurred behind.
     const bar = await page.evaluate(() => {
       const top = document.querySelector(".top")!;
       const r = top.getBoundingClientRect();
-      return { position: getComputedStyle(top).position, top: r.top, width: r.width, vw: innerWidth };
-    });
-    expect(bar).toEqual({ position: "fixed", top: 0, width: bar.vw, vw: bar.vw });
-    // On iPhone the status-bar strip above the viewport still shows scrolled content; the header's
-    // own background reaches up over it.
-    const cover = await page.evaluate(() => {
-      const top = document.querySelector(".top")!;
-      const st = getComputedStyle(top, "::before");
+      const st = getComputedStyle(top);
       return {
-        content: st.content,
         position: st.position,
-        bottom: st.bottom,
-        height: parseFloat(st.height),
-        bg: st.backgroundColor,
-        own: getComputedStyle(top).backgroundColor,
+        top: r.top,
+        left: r.left,
+        right: innerWidth - r.right,
+        radius: parseFloat(st.borderTopLeftRadius),
+        height: r.height,
+        blur: st.backdropFilter,
+        cover: getComputedStyle(top, "::before").content,
       };
     });
-    expect(cover.content).not.toBe("none");
-    expect(cover.position).toBe("absolute");
-    expect(cover.height).toBeGreaterThanOrEqual(100);
-    expect(cover.bg).toBe(cover.own);
+    expect(bar.position).toBe("fixed");
+    expect(bar.top).toBeGreaterThanOrEqual(6);
+    expect(bar.left).toBeGreaterThanOrEqual(10);
+    expect(bar.right).toBeGreaterThanOrEqual(10);
+    expect(bar.radius).toBeGreaterThanOrEqual(bar.height / 2);
+    expect(bar.blur).toContain("blur");
+    expect(bar.cover, "no solid band over the status strip").toBe("none");
   }
 
   const nav = mobile ? page.locator(".bnav button") : page.locator(".side button.nav");
