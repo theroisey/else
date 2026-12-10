@@ -361,3 +361,139 @@ fn expenses_map() {
     assert!(section(&md, "Expenses not fully paid").contains("Chairs"));
     assert!(section(&md, "Cancelled expenses").contains("Unused plugin"));
 }
+
+#[test]
+fn requests_map() {
+    let (_dir, data, _s, db) = imported();
+    let req = |id: &str| -> (i64, String, String, String) {
+        db.query_row(
+            "SELECT number, status, type, priority FROM requests WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        req(legacy::R3),
+        (1000, "cancelled".into(), "question".into(), "urgent".into())
+    );
+    assert_eq!(
+        req(legacy::R1),
+        (1001, "done".into(), "change".into(), "urgent".into())
+    );
+    assert_eq!(
+        req(legacy::R2),
+        (1002, "new".into(), "bug".into(), "normal".into())
+    );
+    let items: Vec<(String, String, String, Option<String>, String)> = db
+        .prepare("SELECT id, kind, body, delivery_result, created_at FROM request_items WHERE request_id=?1 ORDER BY created_at")
+        .unwrap()
+        .query_map([legacy::R1], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let shape: Vec<(&str, &str, Option<&str>)> = items
+        .iter()
+        .map(|i| (i.1.as_str(), i.2.as_str(), i.3.as_deref()))
+        .collect();
+    assert_eq!(
+        shape,
+        vec![
+            (
+                "message",
+                "Banner refresh: details\nhttps://example.test/brief",
+                None
+            ),
+            ("system", r#"{"e":"status","s":"review"}"#, None),
+            ("message", "Need the logo files", None),
+            ("system", r#"{"e":"status","s":"working"}"#, None),
+            (
+                "delivery",
+                "First banner set\nChecked on mobile",
+                Some("revision")
+            ),
+            ("system", r#"{"e":"revision"}"#, None),
+            ("message", "Colors are off", None),
+            (
+                "delivery",
+                "Second banner set\nhttps://example.test/v2",
+                Some("approved")
+            ),
+            ("system", r#"{"e":"approved","u":"Ada Admin"}"#, None),
+        ]
+    );
+    // Strictly increasing timestamps keep the order stable.
+    assert!(items.windows(2).all(|w| w[0].4 < w[1].4));
+    assert_eq!(items[0].4, "2026-02-01T10:00:00.000Z");
+    let r3: Vec<String> = db
+        .prepare("SELECT body FROM request_items WHERE request_id=?1 ORDER BY created_at")
+        .unwrap()
+        .query_map([legacy::R3], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        r3,
+        vec![
+            "Phone support: details",
+            r#"{"e":"status","s":"cancelled"}"#,
+            "Out of scope"
+        ]
+    );
+
+    let file = |id: &str| -> (String, Option<String>) {
+        db.query_row(
+            "SELECT sha256, request_item_id FROM files WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap()
+    };
+    let png = file(legacy::EV_PNG);
+    assert_eq!(png, (legacy::sha(legacy::PNG), Some(items[0].0.clone())));
+    assert_eq!(file(legacy::EV_PDF).1, Some(items[7].0.clone()));
+    assert_eq!(file(legacy::EV_JPG).1, None);
+    for bytes in [legacy::PNG, legacy::PDF, legacy::JPG] {
+        let path = roisey_else::files::path_of(&data, &legacy::sha(bytes));
+        assert_eq!(std::fs::read(path).unwrap(), bytes);
+    }
+}
+
+fn files_under(dir: &std::path::Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .map(|e| e.unwrap().path())
+        .map(|p| if p.is_dir() { files_under(&p) } else { 1 })
+        .sum()
+}
+
+#[test]
+fn bad_evidence_sha_rolls_back_everything() {
+    let (dir, src) = fixture();
+    let c = legacy::legacy_conn(&src);
+    let triggers: Vec<String> = c
+        .prepare(
+            "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='request_evidence'",
+        )
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    for t in triggers {
+        c.execute_batch(&format!("DROP TRIGGER {t}")).unwrap();
+    }
+    c.execute(
+        "UPDATE request_evidence SET sha256 = ?1 WHERE id = ?2",
+        rusqlite::params!["0".repeat(64), legacy::EV_JPG],
+    )
+    .unwrap();
+    let data = dir.path().join("data");
+    let err = import::run(&src, &data, TZ).unwrap_err();
+    assert!(matches!(err, ImportError::Invariant(_)), "{err}");
+    let db = Connection::open(data.join("else.db")).unwrap();
+    assert_eq!(count(&db, "SELECT count(*) FROM users"), 0);
+    assert_eq!(files_under(&data.join("files")), 0);
+}
