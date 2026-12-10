@@ -596,6 +596,7 @@ export const tr = {
   "service.nameSaved": "Hizmet adı kaydedildi",
   "service.nameNote": "Kesilmiş borçlar eski adıyla kalır; yeni borçlar yeni adı taşır.",
   "act.service.renamed": "Hizmet adı değiştirildi",
+  "err.partner_self": "Talebi kendinize açamazsınız.",
 } as const;
 
 export type Key = keyof typeof tr;

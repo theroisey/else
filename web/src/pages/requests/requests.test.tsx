@@ -101,6 +101,15 @@ describe("NewRequestDialog", () => {
     expect(await screen.findByText("Bu müşterinin ortağı yok.")).toBeInTheDocument();
   });
 
+  it("offers a partner only Roisey and no 'no partner' hint", async () => {
+    // The server leaves the calling partner out of the targets.
+    mockApi({ ...targets([]), "GET /api/clients": [{ id: "A", name: "Alfa Kozmetik", archived: false }] });
+    renderAt("/", "/", <NewRequestDialog open me={meAs("partner")} onClose={() => {}} />);
+    const kime = await screen.findByRole("radiogroup", { name: "Kime" });
+    await waitFor(() => expect(within(kime).getAllByRole("radio")).toHaveLength(1));
+    expect(screen.queryByText("Bu müşterinin ortağı yok.")).toBeNull();
+  });
+
   it("uploads, submits and opens the new request", async () => {
     const calls = mockApi({
       ...targets([]),

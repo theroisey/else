@@ -297,6 +297,10 @@ async fn create(
                     Target::Dev => None,
                     Target::Partner => {
                         let p = body.partner_id.clone().unwrap_or_default();
+                        // A partner never addresses a request to themself.
+                        if actor.role == Role::Partner && p == actor.user_id {
+                            return Err(ApiError::Invalid("partner_self"));
+                        }
                         let allowed = target_partners(tx, &body.client_id, today)?;
                         if !allowed.iter().any(|(id, _)| *id == p) {
                             return Err(ApiError::Invalid("partner_invalid"));
@@ -468,9 +472,12 @@ async fn targets(
             if visible_client(c, &sc, &q.client_id)?.is_none() {
                 return Err(ApiError::NotFound);
             }
+            let me = actor.effective();
             let rows = target_partners(c, &q.client_id, today)?;
             Ok(json!(
                 rows.into_iter()
+                    // A partner is not offered as a target of their own requests.
+                    .filter(|(id, _)| !(me.role == Role::Partner && *id == me.user_id))
                     .map(|(id, name)| json!({"id": id, "name": name}))
                     .collect::<Vec<_>>()
             ))

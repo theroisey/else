@@ -599,4 +599,5 @@ export const fr: Record<Key, string> = {
   "service.nameSaved": "Nom du service enregistré",
   "service.nameNote": "Les créances déjà émises gardent l’ancien nom ; les nouvelles portent le nouveau.",
   "act.service.renamed": "Service renommé",
+  "err.partner_self": "Vous ne pouvez pas ouvrir une demande qui vous est adressée.",
 };

@@ -276,3 +276,24 @@ async fn open_requests_on_clients_list() {
         .clone();
     assert_eq!(a["open_requests"], 1);
 }
+
+#[tokio::test]
+async fn partner_cannot_address_a_request_to_themself() {
+    let c = ctx().await;
+    assert_eq!(
+        c.open(
+            &c.partner,
+            json!({"target": "partner", "partner_id": c.partner.2})
+        )
+        .await,
+        (422, json!({"error": "partner_self"}))
+    );
+    let (_, targets) = c.get(&c.partner, "/api/request-targets?client_id=A").await;
+    assert_eq!(targets, json!([]), "the caller is not offered as a target");
+    // A partner still opens requests to Roisey.
+    let (s, r) = c.open(&c.partner, json!({})).await;
+    assert_eq!(s, 200, "{r}");
+    // Admins and clients still see and use the partner as a target.
+    let (_, targets) = c.get(&c.admin, "/api/request-targets?client_id=A").await;
+    assert_eq!(targets[0]["id"], json!(c.partner.2));
+}
