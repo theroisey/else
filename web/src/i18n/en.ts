@@ -584,4 +584,7 @@ export const en: Record<Key, string> = {
   "file.mb": "{n} MB",
   "file.kb": "{n} KB",
   "service.noneTable": "No services.",
+  "err.email_locked": "The email can only be changed while the user is invited.",
+  "user.editEmail": "Change email",
+  "user.emailSaved": "Email saved",
 };

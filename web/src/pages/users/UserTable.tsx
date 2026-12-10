@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { faEye } from "@fortawesome/free-solid-svg-icons";
@@ -9,6 +10,7 @@ import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { Av, roleOf, short, useErrorToast } from "../common";
+import { EmailDialog } from "./EmailDialog";
 import { t } from "../../i18n";
 
 function StatusBadge({ status }: { status: User["status"] }) {
@@ -24,6 +26,7 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
   const fail = useErrorToast();
   const w = useWrite<{ status: string }, User>("PATCH");
   const adm = roleOf(me) === "admin" && !me.view_as;
+  const [editing, setEditing] = useState<User | null>(null);
   if (!list.length) return <Empty>{t("user.none")}</Empty>;
   const viewAs = async (u: User) => {
     try {
@@ -39,6 +42,7 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
   };
   return (
     <div className="tw">
+      {editing && <EmailDialog user={editing} onClose={() => setEditing(null)} />}
       <table className="stack">
         <thead>
           <tr>
@@ -68,6 +72,11 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
               </td>
               {adm && (
                 <td className="num">
+                  {u.status === "invited" && (
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>
+                      {t("user.editEmail")}
+                    </Button>
+                  )}{" "}
                   {u.role !== "admin" && u.status !== "disabled" && (
                     <Button size="sm" onClick={() => viewAs(u)}>
                       <Icon icon={faEye} />

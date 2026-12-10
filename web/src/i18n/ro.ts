@@ -583,4 +583,7 @@ export const ro: Record<Key, string> = {
   "file.mb": "{n} MB",
   "file.kb": "{n} KB",
   "service.noneTable": "Niciun serviciu.",
+  "err.email_locked": "Adresa de e-mail se poate schimba doar cât timp utilizatorul este invitat.",
+  "user.editEmail": "Schimbă e-mailul",
+  "user.emailSaved": "E-mail salvat",
 };

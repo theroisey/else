@@ -581,6 +581,9 @@ export const tr = {
   "file.mb": "{n} MB",
   "file.kb": "{n} KB",
   "service.noneTable": "Hizmet bulunmuyor.",
+  "err.email_locked": "E-posta yalnızca davet edilmiş kullanıcılarda değiştirilebilir.",
+  "user.editEmail": "E-postayı değiştir",
+  "user.emailSaved": "E-posta kaydedildi",
 } as const;
 
 export type Key = keyof typeof tr;

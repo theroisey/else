@@ -89,6 +89,23 @@ describe("Users", () => {
     await waitFor(() => expect(screen.getAllByText("Davet edildi").length).toBe(2));
   });
 
+  it("sets the real email of an invited user only", async () => {
+    const calls = api({ "PATCH /api/users/p2": { ...users[2], email: "ece@real.test" } });
+    renderAt("/users", "/users", <UsersPage me={meAs("admin")} />);
+    const active = (await screen.findByText("Can Ortak")).closest("tr") as HTMLElement;
+    expect(within(active).queryByRole("button", { name: "E-postayı değiştir" })).not.toBeInTheDocument();
+    const invited = screen.getByText("Ece Ortak").closest("tr") as HTMLElement;
+    fireEvent.click(within(invited).getByRole("button", { name: "E-postayı değiştir" }));
+    // The invite dialog's closed form has an E-posta field too; the open one holds the current address.
+    const field = await screen.findByDisplayValue("p2@x.test");
+    expect(field).toHaveAccessibleName("E-posta");
+    fireEvent.change(field, { target: { value: "ece@real.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ email: "ece@real.test" }));
+    expect((calls.find((c) => c.method === "PATCH")?.body as { request_id?: string }).request_id).toBeTruthy();
+    expect(await screen.findByText("E-posta kaydedildi")).toBeInTheDocument();
+  });
+
   it("shows no actions in view-as", async () => {
     api();
     renderAt(

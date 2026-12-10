@@ -495,3 +495,96 @@ async fn names_are_validated_alike_on_every_path() {
         .await;
     assert_eq!(s, 200);
 }
+
+#[tokio::test]
+async fn admin_sets_email_of_invited_user() {
+    let t = test_app();
+    let (cookie, csrf, _) = login_as(&t.state, Role::Admin, None).await;
+    let (_, p) = invite(
+        &t,
+        &cookie,
+        &csrf,
+        json!({"name": "Tuna", "email": "partner-x@placeholder.invalid", "role": "partner"}),
+    )
+    .await;
+    let id = p["id"].as_str().unwrap().to_owned();
+    let (s, b, _) = req("PATCH", &format!("/api/users/{id}"))
+        .auth(&cookie, &csrf)
+        .json(json!({"request_id": rid(), "email": " Tuna@Real.Test "}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["email"], "tuna@real.test");
+    assert_eq!(
+        scalar(
+            &t.state,
+            "SELECT COUNT(*) FROM audit WHERE action = 'user.email'"
+        )
+        .await,
+        1
+    );
+    let (s, _, _) = req("POST", "/api/auth/code")
+        .header("origin", ORIGIN)
+        .json(json!({"email": "tuna@real.test"}))
+        .send(&t.router)
+        .await;
+    assert_eq!(s, 200);
+    let sent = t.mailer.wait_for(1).await;
+    assert_eq!(sent[0].0, "tuna@real.test");
+
+    for (email, status, code) in [
+        ("not-an-email", 422, "email_invalid"),
+        ("tuna@real.test", 200, ""),
+    ] {
+        let (s, b, _) = req("PATCH", &format!("/api/users/{id}"))
+            .auth(&cookie, &csrf)
+            .json(json!({"request_id": rid(), "email": email}))
+            .send(&t.router)
+            .await;
+        assert_eq!(s.as_u16(), status, "{email}: {b}");
+        if !code.is_empty() {
+            assert_eq!(b, json!({"error": code}));
+        }
+    }
+}
+
+#[tokio::test]
+async fn email_taken_and_locked_after_activation() {
+    let t = test_app();
+    let (cookie, csrf, admin_id) = login_as(&t.state, Role::Admin, None).await;
+    let (_, a) = invite(
+        &t,
+        &cookie,
+        &csrf,
+        json!({"name": "A", "email": "a@x.test", "role": "partner"}),
+    )
+    .await;
+    let (_, b) = invite(
+        &t,
+        &cookie,
+        &csrf,
+        json!({"name": "B", "email": "b@x.test", "role": "partner"}),
+    )
+    .await;
+    let patch = |id: String, email: &'static str| {
+        let (cookie, csrf) = (cookie.clone(), csrf.clone());
+        let router = t.router.clone();
+        async move {
+            let (s, b, _) = req("PATCH", &format!("/api/users/{id}"))
+                .auth(&cookie, &csrf)
+                .json(json!({"request_id": rid(), "email": email}))
+                .send(&router)
+                .await;
+            (s.as_u16(), b)
+        }
+    };
+    assert_eq!(
+        patch(b["id"].as_str().unwrap().into(), "A@x.test").await,
+        (409, json!({"error": "email_taken"}))
+    );
+    let _ = a;
+    assert_eq!(
+        patch(admin_id, "new@x.test").await,
+        (422, json!({"error": "email_locked"}))
+    );
+}
