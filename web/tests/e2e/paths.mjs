@@ -29,3 +29,5 @@ export const visAdminEmail = (project) => `vis-admin-${project}@else.test`;
 export const motionAdminEmail = (project) => `motion-admin-${project}@else.test`;
 /** An eighth admin per project for the shell chrome checks. */
 export const chromeAdminEmail = (project) => `chrome-admin-${project}@else.test`;
+/** A ninth admin per project for the overlay checks. */
+export const overlayAdminEmail = (project) => `overlay-admin-${project}@else.test`;
