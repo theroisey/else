@@ -19,6 +19,9 @@ import "./styles/components.css";
 import { App } from "./App";
 import { ToastProvider } from "./ui/Toast";
 
+// No zoom on phones (owner decision): WebKit's own pinch gesture is cancelled as a last guard.
+document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+
 // Strict CSP: Font Awesome must not inject a <style> element; its CSS is imported above.
 config.autoAddCss = false;
 
