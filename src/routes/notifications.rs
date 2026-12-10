@@ -39,7 +39,7 @@ async fn list(State(state): State<AppState>, actor: Actor) -> Result<Json<Value>
                 |r| r.get(0),
             )?;
             let mut st = c.prepare(&format!(
-                "SELECT n.id, n.kind, r.id, r.number, n.read_at IS NOT NULL, n.created_at {from}
+                "SELECT n.id, n.kind, r.id, r.number, n.read_at IS NOT NULL, n.created_at, r.title {from}
                  ORDER BY n.created_at DESC, n.rowid DESC LIMIT 50"
             ))?;
             let items = st
@@ -51,6 +51,7 @@ async fn list(State(state): State<AppState>, actor: Actor) -> Result<Json<Value>
                         "request_number": r.get::<_, i64>(3)?,
                         "read": r.get::<_, bool>(4)?,
                         "created_at": r.get::<_, String>(5)?,
+                        "request_title": r.get::<_, String>(6)?,
                     }))
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;

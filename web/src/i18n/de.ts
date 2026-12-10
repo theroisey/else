@@ -587,4 +587,12 @@ export const de: Record<Key, string> = {
   "err.email_locked": "Die E-Mail-Adresse kann nur geändert werden, solange die Person eingeladen ist.",
   "user.editEmail": "E-Mail ändern",
   "user.emailSaved": "E-Mail gespeichert",
+  "notif.created": "Neue Anfrage",
+  "notif.message": "Neue Nachricht",
+  "notif.delivered": "Geliefert",
+  "notif.approved": "Freigegeben",
+  "notif.revision": "Überarbeitung angefordert",
+  "notif.assigned": "Ihnen zugewiesen",
+  "notif.handover": "Übergeben",
+  "notif.empty": "Keine Benachrichtigungen.",
 };

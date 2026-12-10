@@ -85,6 +85,7 @@ export type Notification = {
   kind: "created" | "message" | "delivered" | "approved" | "revision" | "assigned" | "handover";
   request_id: string;
   request_number: number;
+  request_title: string;
   read: boolean;
   created_at: string;
 };

@@ -88,6 +88,7 @@ async fn list_and_mark_read() {
     assert_eq!(l["unread"], 2);
     assert_eq!(l["items"][0]["kind"], "delivered");
     assert_eq!(l["items"][0]["request_number"], number);
+    assert_eq!(l["items"][0]["request_title"], "Talep");
     assert_eq!(l["items"][0]["read"], false);
     let (s, b, _) = req("POST", "/api/notifications/read")
         .auth(&c.client.0, &c.client.1)

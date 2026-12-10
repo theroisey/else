@@ -94,3 +94,54 @@ describe("Search", () => {
     expect(await screen.findByText("Sonuç yok.")).toBeInTheDocument();
   });
 });
+
+describe("Notifications", () => {
+  const note = (id: string, kind: string, read: boolean, created_at: string) => ({
+    id,
+    kind,
+    request_id: `r-${id}`,
+    request_number: 1004,
+    request_title: "Sepet hatası",
+    read,
+    created_at,
+  });
+  const setup = (items: ReturnType<typeof note>[], unread: number) => {
+    mockApi({
+      "GET /api/requests?filter=open": { rows: [], counts: {} },
+      "GET /api/reminders": { items: [] },
+      "GET /api/notifications": { unread, items },
+    });
+    renderAt(
+      "/",
+      "/",
+      <Shell me={meAs("admin")} page="today">
+        <p>body</p>
+      </Shell>,
+    );
+  };
+
+  it("opens from the bell, shows rows and opens the request", async () => {
+    const yesterday = new Date(Date.now() - 864e5).toISOString();
+    setup([note("n1", "message", false, yesterday), note("n2", "delivered", true, yesterday)], 1);
+    const bell = screen.getByRole("button", { name: "Bildirimler" });
+    expect(await screen.findByTestId("bell-dot")).toBeInTheDocument();
+    fireEvent.click(bell);
+    expect(bell).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText("Yeni mesaj")).toBeInTheDocument();
+    expect(screen.getByText("Teslim edildi")).toBeInTheDocument();
+    expect(screen.getAllByText("#1004 · Sepet hatası")).toHaveLength(2);
+    expect(screen.getAllByText("dün")).toHaveLength(2);
+    fireEvent.click(screen.getByText("Yeni mesaj"));
+    expect(await screen.findByText("elsewhere")).toBeInTheDocument();
+  });
+
+  it("shows an empty state without a dot, and closes on Escape", async () => {
+    setup([], 0);
+    const bell = screen.getByRole("button", { name: "Bildirimler" });
+    fireEvent.click(bell);
+    expect(await screen.findByText("Bildirim yok.")).toBeInTheDocument();
+    expect(screen.queryByTestId("bell-dot")).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByText("Bildirim yok.")).toBeNull();
+  });
+});

@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { faBell, faChevronRight, faEllipsis, faEye, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
+import { faChevronRight, faEllipsis, faEye, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
 import { api, type Me } from "../api/client";
 import { Logo } from "../auth/Logo";
 import { t } from "../i18n";
@@ -11,6 +11,7 @@ import { items, navFor } from "./nav";
 import { useRequests } from "../api/requests";
 import { useReminders } from "../api/work";
 import { SearchDialog } from "./SearchDialog";
+import { Bell } from "./Notifications";
 
 const initials = (n: string) =>
   n
@@ -36,6 +37,9 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
   const qc = useQueryClient();
   const [more, setMore] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [bell, setBell] = useState(false);
+  const closeBell = useCallback(() => setBell(false), []);
+  useEffect(closeBell, [location.pathname, closeBell]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -131,9 +135,7 @@ export function Shell({ me, page, children }: { me: Me; page: string; children: 
               <span>{t("shell.search")}</span>
               <kbd>⌘K</kbd>
             </button>
-            <button type="button" className="ibtn" aria-label={t("shell.notifications")}>
-              <Icon icon={faBell} />
-            </button>
+            <Bell open={bell} onToggle={() => setBell((b) => !b)} onClose={closeBell} />
           </div>
           <main key={location.pathname} className="content enter" id="main" tabIndex={-1}>
             {children}

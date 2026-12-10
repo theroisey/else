@@ -584,6 +584,14 @@ export const tr = {
   "err.email_locked": "E-posta yalnızca davet edilmiş kullanıcılarda değiştirilebilir.",
   "user.editEmail": "E-postayı değiştir",
   "user.emailSaved": "E-posta kaydedildi",
+  "notif.created": "Yeni talep",
+  "notif.message": "Yeni mesaj",
+  "notif.delivered": "Teslim edildi",
+  "notif.approved": "Onaylandı",
+  "notif.revision": "Revizyon istendi",
+  "notif.assigned": "Size atandı",
+  "notif.handover": "Devredildi",
+  "notif.empty": "Bildirim yok.",
 } as const;
 
 export type Key = keyof typeof tr;
