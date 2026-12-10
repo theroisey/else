@@ -7,7 +7,7 @@ import { Dialog } from "../../ui/Dialog";
 import { currencyOptions, MoneyField, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
 import { t, type Key } from "../../i18n";
-import { short, todayIso, useErrorToast } from "../common";
+import { todayIso, useErrorToast } from "../common";
 
 /** Stored category values (data, kept as written) and their dictionary keys. */
 export const CATEGORIES: [string, Key][] = [
@@ -88,7 +88,7 @@ export function NewExpenseDialog({ open, onClose }: { open: boolean; onClose: ()
           name="c"
           value={client}
           onChange={setClient}
-          options={[{ value: "", label: t("expense.internal") }, ...clients.map((c) => ({ value: c.id, label: short(c.name) }))]}
+          options={[{ value: "", label: t("expense.internal") }, ...clients.map((c) => ({ value: c.id, label: c.name }))]}
         />
         <MoneyField label={t("money.amount")} value={amount} onChange={setAmount} required />
         <SelectField label={t("money.currency")} name="cur" value={currency} onChange={setCurrency} options={currencyOptions(SELECTABLE)} />

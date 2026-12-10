@@ -4,7 +4,7 @@ import type { Recurring } from "../../api/work";
 import { useWrite } from "../../api/money";
 import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
-import { Av, fd, roleOf, short, useErrorToast } from "../common";
+import { Av, fd, roleOf, useErrorToast } from "../common";
 import { ruleLabel } from "./rule";
 import { t } from "../../i18n";
 
@@ -41,7 +41,7 @@ export function RecurringTable({ list, me }: { list: Recurring[]; me: Me }) {
                   {g.assignee_name}
                 </span>
               </td>
-              <td data-l={t("role.client")}>{g.client_name ? short(g.client_name) : <span className="muted">—</span>}</td>
+              <td data-l={t("role.client")}>{g.client_name ? g.client_name : <span className="muted">—</span>}</td>
               <td data-l={t("task.next")} className="num">
                 {g.active ? fd(g.next_date) : t("task.paused")}
               </td>

@@ -9,7 +9,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
-import { Av, roleOf, short, useErrorToast } from "../common";
+import { Av, roleOf, useErrorToast } from "../common";
 import { EmailDialog } from "./EmailDialog";
 import { t } from "../../i18n";
 
@@ -66,7 +66,7 @@ export function UserTable({ list, me }: { list: User[]; me: Me }) {
                 </span>
               </td>
               <td data-l={t("user.role")}>{t(`role.${u.role}`)}</td>
-              <td data-l={t("role.client")}>{u.client_name ? short(u.client_name) : <span className="muted">—</span>}</td>
+              <td data-l={t("role.client")}>{u.client_name ? u.client_name : <span className="muted">—</span>}</td>
               <td data-l={t("common.status")}>
                 <StatusBadge status={u.status} />
               </td>

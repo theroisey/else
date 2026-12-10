@@ -11,7 +11,7 @@ import { FilePicker } from "../../ui/FilePicker";
 import { SelectField } from "../../ui/Form";
 import { Icon } from "../../ui/Icon";
 import { useToast } from "../../ui/Toast";
-import { Av, Back, fd, Head, roleOf, short, useErrorToast } from "../common";
+import { Av, Back, fd, Head, roleOf, useErrorToast } from "../common";
 import { DeliverDialog } from "./DeliverDialog";
 import { ReqBadge } from "./labels";
 import { ReviseDialog } from "./ReviseDialog";
@@ -73,7 +73,10 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
   return (
     <>
       <Back to="/requests" label={t("nav.requests")} />
-      <Head title={q.title} sub={`#${q.number} · ${short(q.client_name)} · ${t("req.openedBy", { name: q.opened_by_name ?? "—", date: fd(q.created_at) })}`} />
+      <Head
+        title={q.title}
+        sub={`#${q.number} · ${q.client_name} · ${t("req.openedBy", { name: q.opened_by_name ?? "—", date: fd(q.created_at) })}`}
+      />
       <div className="rq">
         <div className="thread">
           <Thread
@@ -136,8 +139,7 @@ function Body({ q, me }: { q: RequestDetail; me: Me }) {
                   value={q.assignee_id ?? ""}
                   options={[{ value: "", label: t("req.unassigned") }, ...admins.map((a) => ({ value: a.id, label: a.name }))]}
                   onChange={(v) =>
-                    v !== (q.assignee_id ?? "") &&
-                    run("assign", { assignee_id: v || null }, v ? t("req.assignedToast") : undefined)
+                    v !== (q.assignee_id ?? "") && run("assign", { assignee_id: v || null }, v ? t("req.assignedToast") : undefined)
                   }
                 />
               )}
@@ -194,7 +196,12 @@ function Compose({ q }: { q: RequestDetail }) {
   };
   return (
     <form className="compose" onSubmit={send}>
-      <textarea aria-label={t("req.message")} placeholder={t("req.replyPlaceholder")} value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea
+        aria-label={t("req.message")}
+        placeholder={t("req.replyPlaceholder")}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
       <div className="cr">
         <FilePicker compact clientId={q.client_id} files={files} onChange={setFiles} onBusy={setUploading} />
         <Button variant="pri" size="sm" type="submit" disabled={w.pending || uploading}>

@@ -7,7 +7,7 @@ import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { MoneyField, SelectField, TextField } from "../../ui/Form";
 import { useToast } from "../../ui/Toast";
-import { Cav, chargeTitle, short, todayIso, useErrorToast } from "../common";
+import { Cav, chargeTitle, todayIso, useErrorToast } from "../common";
 import { t } from "../../i18n";
 
 /**
@@ -81,8 +81,7 @@ export function PayDialog({
           <div className="subj-t">
             <div className="t">{chargeTitle(charge)}</div>
             <div className="d">
-              {short(charge.client_name)} · {t("charge.remainingLower")}{" "}
-              <b className="ink">{formatMinor(charge.remaining, charge.currency)}</b>
+              {charge.client_name} · {t("charge.remainingLower")} <b className="ink">{formatMinor(charge.remaining, charge.currency)}</b>
             </div>
           </div>
         </div>
@@ -95,7 +94,7 @@ export function PayDialog({
           hint={t("charge.oldestFirst")}
           options={choices.map((c) => ({
             value: c.id,
-            label: `${short(c.client_name)} · ${chargeTitle(c)} · ${formatMinor(c.remaining, c.currency)}`,
+            label: `${c.client_name} · ${chargeTitle(c)} · ${formatMinor(c.remaining, c.currency)}`,
           }))}
         />
       )}

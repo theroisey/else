@@ -10,7 +10,7 @@ import { Empty } from "../../ui/Empty";
 import { Icon } from "../../ui/Icon";
 import { Kpi } from "../../ui/Kpi";
 import { useToast } from "../../ui/Toast";
-import { Card, fd, Head, monthName, short, todayIso, useErrorToast } from "../common";
+import { Card, fd, Head, monthName, todayIso, useErrorToast } from "../common";
 import { categoryLabel, NewExpenseDialog } from "./NewExpenseDialog";
 import { t } from "../../i18n";
 
@@ -77,7 +77,7 @@ export function ExpensesPage(_: { me: Me }) {
                       <div className="sub">{categoryLabel(e.category)}</div>
                     </td>
                     <td data-l={t("role.client")}>
-                      {e.client_name ? short(e.client_name) : <span className="muted">{t("expense.internal")}</span>}
+                      {e.client_name ? e.client_name : <span className="muted">{t("expense.internal")}</span>}
                     </td>
                     <td className="num" data-l={t("money.amount")}>
                       <b>{formatMinor(e.amount, e.currency)}</b>
