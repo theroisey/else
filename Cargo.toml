@@ -39,6 +39,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [dev-dependencies]
+# `functions` only for the synthetic legacy database, whose schema calls custom SQL functions.
+rusqlite = { version = "=0.40.2", features = ["bundled", "backup", "functions"] }
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
