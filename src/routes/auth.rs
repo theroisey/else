@@ -65,7 +65,7 @@ async fn request_code(
         let health = state.mail_health.clone();
         health.started();
         tokio::spawn(async move {
-            let result = mailer.send_code(&d.to, &d.code, &d.locale).await;
+            let result = mailer.send_code(&d).await;
             health.finished(result.as_ref().err().map(|e| e.to_string()));
         });
     }

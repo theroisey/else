@@ -13,6 +13,7 @@ use http_body_util::BodyExt;
 use roisey_else::app::{AppState, router_with};
 use roisey_else::auth::Role;
 use roisey_else::auth::mailer::{MailError, Mailer};
+use roisey_else::auth::otp::Delivery;
 use roisey_else::auth::session;
 use roisey_else::config::Config;
 use roisey_else::db::{Db, DbError};
@@ -27,19 +28,23 @@ pub const ORIGIN: &str = "http://test.local";
 #[derive(Default)]
 pub struct MemoryMailer {
     pub sent: Mutex<Vec<(String, String)>>,
+    /// (name, locale) of each delivery, in the same order as `sent`.
+    pub details: Mutex<Vec<(String, String)>>,
 }
 
 impl Mailer for MemoryMailer {
     fn send_code<'a>(
         &'a self,
-        to: &'a str,
-        code: &'a str,
-        _locale: &'a str,
+        d: &'a Delivery,
     ) -> Pin<Box<dyn Future<Output = Result<(), MailError>> + Send + 'a>> {
+        self.details
+            .lock()
+            .unwrap()
+            .push((d.name.clone(), d.locale.clone()));
         self.sent
             .lock()
             .unwrap()
-            .push((to.to_owned(), code.to_owned()));
+            .push((d.to.clone(), d.code.clone()));
         Box::pin(async { Ok(()) })
     }
 }

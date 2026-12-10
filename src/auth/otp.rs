@@ -24,7 +24,7 @@ const PER_IP_PER_HOUR: i64 = 30;
 const FAILURES_PER_EMAIL_PER_DAY: i64 = 50;
 
 /// Looks up a user who may receive a code.
-pub const USER_BY_EMAIL_SQL: &str = "SELECT id, locale FROM users WHERE email = ?1 COLLATE NOCASE AND status IN ('invited', 'active')";
+pub const USER_BY_EMAIL_SQL: &str = "SELECT id, locale, name FROM users WHERE email = ?1 COLLATE NOCASE AND status IN ('invited', 'active')";
 
 /// Lowercased, trimmed email.
 pub fn normalize(email: &str) -> String {
@@ -34,6 +34,8 @@ pub fn normalize(email: &str) -> String {
 /// A code to deliver after the transaction commits.
 pub struct Delivery {
     pub to: String,
+    /// Display name for the salutation.
+    pub name: String,
     pub code: String,
     pub locale: String,
 }
@@ -107,8 +109,10 @@ pub fn request(tx: &Transaction, email: &str, ip: &str) -> Result<Option<Deliver
         return Ok(None);
     }
 
-    let user: Option<(String, String)> = tx
-        .query_row(USER_BY_EMAIL_SQL, [&email], |r| Ok((r.get(0)?, r.get(1)?)))
+    let user: Option<(String, String, String)> = tx
+        .query_row(USER_BY_EMAIL_SQL, [&email], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
         .optional()?;
 
     let code = format!("{:06}", OsRng.unwrap_err().random_range(0..1_000_000u32));
@@ -133,8 +137,9 @@ pub fn request(tx: &Transaction, email: &str, ip: &str) -> Result<Option<Deliver
             ts
         ],
     )?;
-    Ok(user.map(|(_, locale)| Delivery {
+    Ok(user.map(|(_, locale, name)| Delivery {
         to: email,
+        name,
         code,
         locale,
     }))

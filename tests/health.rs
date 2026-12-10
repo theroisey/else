@@ -49,15 +49,18 @@ async fn dev_log_mailer_writes_code_file_only_when_configured() {
     use roisey_else::auth::mailer::{LogMailer, Mailer};
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("code.txt");
+    let d = |code: &str| roisey_else::auth::otp::Delivery {
+        to: "a@x.test".into(),
+        name: "A".into(),
+        code: code.into(),
+        locale: "tr".into(),
+    };
     LogMailer::new(Some(file.clone()))
-        .send_code("a@x.test", "123456", "tr")
+        .send_code(&d("123456"))
         .await
         .unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "123456");
-    LogMailer::new(None)
-        .send_code("a@x.test", "654321", "tr")
-        .await
-        .unwrap();
+    LogMailer::new(None).send_code(&d("654321")).await.unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "123456");
 }
 
