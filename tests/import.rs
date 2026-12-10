@@ -686,13 +686,27 @@ fn cli_end_to_end() {
     let (dir, src) = fixture();
     let data = dir.path().join("data");
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_else"))
-        .args(["import", "--from", src.to_str().unwrap(), "--data", data.to_str().unwrap()])
+        .args([
+            "import",
+            "--from",
+            src.to_str().unwrap(),
+            "--data",
+            data.to_str().unwrap(),
+        ])
         .env("APP_TIMEZONE", "Europe/Istanbul")
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(0), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
-    assert!(stdout.contains("differences: 0") && stdout.contains("imported: charges 9"), "{stdout}");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        stdout.contains("differences: 0") && stdout.contains("imported: charges 9"),
+        "{stdout}"
+    );
     for name in ["Vega", "Orion", "Tuna", "Ada", "Chairs", "Banner"] {
         assert!(!stdout.contains(name), "stdout leaks {name}: {stdout}");
     }
@@ -702,8 +716,14 @@ fn cli_end_to_end() {
     let mut c = Connection::open(data.join("else.db")).unwrap();
     let tx = c.transaction().unwrap();
     let march = chrono::NaiveDate::from_ymd_opt(2026, 3, 15).unwrap();
-    assert_eq!(roisey_else::domain::charges::generate(&tx, march).unwrap(), 0);
+    assert_eq!(
+        roisey_else::domain::charges::generate(&tx, march).unwrap(),
+        0
+    );
     // April is new for the active Ads management service only.
     let april = chrono::NaiveDate::from_ymd_opt(2026, 4, 2).unwrap();
-    assert_eq!(roisey_else::domain::charges::generate(&tx, april).unwrap(), 1);
+    assert_eq!(
+        roisey_else::domain::charges::generate(&tx, april).unwrap(),
+        1
+    );
 }
