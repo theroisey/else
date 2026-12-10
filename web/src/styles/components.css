@@ -1,4 +1,4 @@
-/* Ported from docs/design/demo.html (approved). Keep visual results identical. */
+/* Ported from the approved design demo (removed 2026-12-10). This file is now the visual reference. */
 /* Açılır menü */
 .dd{position:relative;display:block}
 .filters .dd{min-width:170px}

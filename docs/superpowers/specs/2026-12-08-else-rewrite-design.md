@@ -2,7 +2,7 @@
 
 Tarih: 8 Aralık 2026
 Durum: taslak, onay bekliyor
-Görsel referans: `docs/design/demo.html` (onaylanan demo). Bu doküman ile demo çelişirse **demo kazanır**; doküman düzeltilir.
+Görsel referans: uygulanan arayüz (`web/src/styles/` ve `web/tests/e2e/` görsel testleri). Bu arayüz, onaylanan demodan birebir aktarıldı. Demo dosyası 2026-12-10'da sahibin isteğiyle kaldırıldı. Bu doküman ile arayüz çelişirse **arayüz kazanır**; doküman düzeltilir.
 
 ## 1. Amaç
 
@@ -219,7 +219,7 @@ Ek kurallar:
 
 ## 10. Görsel tasarım
 
-Demo (`docs/design/demo.html`) bağlayıcıdır:
+Uygulanan arayüz (demodan aktarıldı) bağlayıcıdır:
 - Renk tokenları (açık ve koyu), yazı tipleri ve boyutları.
 - Butonlar, açılır menü (özel listbox, klavye desteği), radyo ve onay kutuları.
 - Dialog'lar, tablolar, durum rozetleri, toast'lar.
