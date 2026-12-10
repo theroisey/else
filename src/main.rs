@@ -26,10 +26,7 @@ fn main() -> ExitCode {
         "health" => health(),
         "create-admin" => create_admin(&args[1..]),
         "backup" => backup(&args[1..]),
-        "import" => {
-            eprintln!("not implemented");
-            ExitCode::from(2)
-        }
+        "import" => import(&args[1..]),
         other => {
             eprintln!("unknown command: {other}");
             ExitCode::from(2)
@@ -165,6 +162,40 @@ fn backup(args: &[String]) -> ExitCode {
         Err(e) => {
             eprintln!("{e}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+/// `else import --from <legacy.db> --data <dir>`: exit 0 clean, 1 differences, 2 refused.
+/// Prints counts and the report path only; names and amounts stay in the report.
+fn import(args: &[String]) -> ExitCode {
+    let (Some(from), Some(data)) = (flag_value(args, "--from"), flag_value(args, "--data")) else {
+        eprintln!("usage: else import --from <legacy.db> --data <dir>");
+        return ExitCode::from(2);
+    };
+    let tz: chrono_tz::Tz = match env_or("APP_TIMEZONE", "Europe/Istanbul").parse() {
+        Ok(tz) => tz,
+        Err(_) => {
+            eprintln!("APP_TIMEZONE: unknown IANA time zone");
+            return ExitCode::from(2);
+        }
+    };
+    match roisey_else::import::run(std::path::Path::new(from), std::path::Path::new(data), tz) {
+        Ok(s) => {
+            for (area, n) in &s.counts {
+                println!("imported: {area} {n}");
+            }
+            println!("report: {}", s.report_path.display());
+            println!("differences: {}", s.differences);
+            if s.differences == 0 {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            }
+        }
+        Err(e) => {
+            eprintln!("import refused: {e}");
+            ExitCode::from(2)
         }
     }
 }
