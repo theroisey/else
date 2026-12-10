@@ -39,7 +39,9 @@ The spec is binding; plans in `docs/superpowers/plans/` argue from it.
 - Email is sent only for login codes. Never send notifications or other mail to customers.
 
 ## Design
-- `docs/design/demo.html` is the approved demo and is binding for look and behavior.
+- The implemented UI is binding for look and behavior: `web/src/styles/` and the visual and
+  contrast tests in `web/tests/e2e/`. It was ported from the approved demo, which was removed
+  on 2026-12-10.
 - Fonts: Jost + Cormorant Garamond. Icons: Font Awesome free-solid only.
 
 ## Data
