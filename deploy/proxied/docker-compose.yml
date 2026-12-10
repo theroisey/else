@@ -5,7 +5,7 @@
 # by source IP, so the app keeps a fixed IP there, and the relay's host name resolves to
 # its internal IP. Every host-specific value lives in .env next to this file; see
 # docs/cutover.md.
-name: else-next
+name: else
 
 services:
   else:

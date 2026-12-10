@@ -164,3 +164,33 @@ data is lost, restore the `backups/final` bundle with the legacy `make restore`.
 
 To run an earlier rewrite build, set `ELSE_TAG` to an earlier `sha-…` tag and run
 `docker compose up -d`.
+
+## Done: 2026-12-10
+
+- The cutover ran on 2026-12-10. The import reported zero differences, and the client
+  totals matched the rehearsal.
+- On first start, the generator billed the two catch-up charges that the report listed.
+- The owner then decided to delete the legacy stack. This includes its data volume, the
+  `backups/final` bundle and the pinned legacy image. **Rollback to legacy is no longer
+  possible.** This is a deliberate exception to spec §12.1, which says to archive the
+  legacy file.
+- The rewrite was renamed from `else-next` to `else`:
+  - compose project `else`, in `/root/docker/else`;
+  - data in `/opt/else`;
+  - the rewrite's own first backup in `/opt/else/backups/first-day/`.
+- The "Rollback" section above now applies only to switching between rewrite builds
+  (`ELSE_TAG`).
+
+### Cloudflare cache rules
+
+The site is behind Cloudflare. Only `/assets/` is cacheable, because its file names are
+content-hashed. Everything else must bypass the cache:
+
+1. `not starts_with(http.request.uri.path, "/assets/")`: **Bypass cache**.
+   - This covers `/api/*`, including file downloads.
+   - It also covers `/sw.js`, `/theme.js`, `/health` and every HTML route.
+2. `starts_with(http.request.uri.path, "/assets/")`: **Eligible for cache**, with an edge
+   and browser TTL of one year.
+
+Never put a JavaScript challenge in front of `/api/*`: the app's `fetch` calls cannot
+solve it.
