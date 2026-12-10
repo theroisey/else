@@ -325,3 +325,39 @@ fn money_maps_with_legacy_order() {
     assert!(section(&md, "Unknown collector").contains("Ads management 2026-02"));
     assert!(section(&md, "Due date filled").contains("Ads management 2026-02"));
 }
+
+#[test]
+fn expenses_map() {
+    let (_dir, data, _s, db) = imported();
+    let row = |id: &str| -> (i64, String, Option<String>, Option<String>) {
+        db.query_row(
+            "SELECT paid, category, note, client_id FROM expenses WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap()
+    };
+    let paid = row("leg-exp-paid");
+    assert_eq!(
+        paid,
+        (
+            1,
+            "Software".into(),
+            Some("ToolCo · Yearly seat".into()),
+            Some(legacy::VEGA.into())
+        )
+    );
+    assert_eq!(row("leg-exp-unpaid"), (0, "Office".into(), None, None));
+    assert_eq!(row("leg-exp-partial").0, 0);
+    assert_eq!(
+        count(
+            &db,
+            "SELECT count(*) FROM expenses WHERE id='leg-exp-cancel'"
+        ),
+        0
+    );
+    assert_eq!(count(&db, "SELECT count(*) FROM expenses"), 3);
+    let md = report(&data);
+    assert!(section(&md, "Expenses not fully paid").contains("Chairs"));
+    assert!(section(&md, "Cancelled expenses").contains("Unused plugin"));
+}

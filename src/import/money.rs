@@ -385,6 +385,70 @@ pub(crate) fn import_money(ctx: &mut Ctx) -> Result<(), ImportError> {
     charges(ctx)
 }
 
-pub(crate) fn import_expenses(_ctx: &mut Ctx) -> Result<(), ImportError> {
+/// Expenses are paid or not; a partial payment is imported as unpaid and listed.
+/// Cancelled expenses stay in the archive and are listed.
+pub(crate) fn import_expenses(ctx: &mut Ctx) -> Result<(), ImportError> {
+    let rows = ctx
+        .src
+        .prepare(
+            "SELECT e.id, e.title, k.name, e.client_id, e.amount_minor, e.paid_minor, e.currency, e.expense_date,
+                    e.vendor, e.description, e.created_at, e.cancelled_at
+             FROM expenses e JOIN expense_categories k ON k.id = e.category_id
+             ORDER BY e.expense_date, e.id",
+        )?
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, Option<String>>(3)?,
+                r.get::<_, i64>(4)?,
+                r.get::<_, i64>(5)?,
+                r.get::<_, String>(6)?,
+                r.get::<_, String>(7)?,
+                r.get::<_, String>(8)?,
+                r.get::<_, String>(9)?,
+                r.get::<_, String>(10)?,
+                r.get::<_, Option<String>>(11)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut n = 0;
+    for (id, title, category, client, amount, paid, cur, on, vendor, desc, created, cancelled) in
+        &rows
+    {
+        if cancelled.is_some() {
+            ctx.report.note(
+                "Cancelled expenses",
+                format!(
+                    "{title} ({on}): {}, not imported",
+                    money((*amount).into(), cur)
+                ),
+            );
+            continue;
+        }
+        if *paid > 0 && paid < amount {
+            ctx.report.note(
+                "Expenses not fully paid",
+                format!(
+                    "{title} ({on}): {} of {} paid, imported as unpaid",
+                    money((*paid).into(), cur),
+                    money((*amount).into(), cur)
+                ),
+            );
+        }
+        let note: Vec<&str> = [vendor.trim(), desc.trim()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect();
+        let note = (!note.is_empty()).then(|| note.join(" · "));
+        ctx.tx.execute(
+            "INSERT INTO expenses(id, title, category, client_id, amount, currency, expense_date, paid, note, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![id, title.trim(), category, client, amount, cur, on, (paid == amount) as i64, note, instant(created)],
+        )?;
+        n += 1;
+    }
+    ctx.counts.push(("expenses", n));
     Ok(())
 }
