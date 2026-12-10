@@ -131,3 +131,28 @@ fn message_rejects_a_bad_code_or_recipient() {
     d.to = "not an address".into();
     assert!(message_bytes("Roisey Else <noreply@x.test>", &d).is_err());
 }
+
+#[test]
+fn statements_name_roisey_else_not_roisey_alone() {
+    // "Roisey" alone is allowed only as the wordmark, image alt and signature.
+    for locale in LOCALES {
+        let m = render(locale, "Ada", "482913");
+        for (part, body) in [("html", &m.html), ("text", &m.text)] {
+            for (i, _) in body.match_indices("Roisey") {
+                let rest = &body[i + "Roisey".len()..];
+                assert!(
+                    rest.starts_with(" Else")
+                        || rest.starts_with('<')
+                        || rest.starts_with('\n')
+                        || rest.starts_with('"'),
+                    "{locale} {part}: bare Roisey before {:?}",
+                    &rest[..rest.len().min(30)]
+                );
+            }
+        }
+        assert!(
+            m.html.matches("Roisey Else").count() >= 2,
+            "{locale}: warning and footer"
+        );
+    }
+}
