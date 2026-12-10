@@ -370,13 +370,18 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 42px)}
 
 .bnav{display:none}
 @media(max-width:1060px){
-  /* Opaque and fixed at the top edge: Safari 26 on iPhone fills the status-bar strip with the colour
-     of a fixed top bar (not a sticky one). With viewport-fit=cover it also pads over the safe area. */
-  .top{position:fixed;left:0;right:0;top:0;padding:env(safe-area-inset-top,0px) 16px 0;height:calc(66px + env(safe-area-inset-top,0px));background:var(--bg);backdrop-filter:none}
-  /* The iPhone home-screen app draws scrolled content in the status-bar strip above the viewport and
-     does not tint it from the header; the header's own paper reaches up over that strip. */
-  .top::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:120px;background:inherit;pointer-events:none}
-  .main{padding-top:calc(66px + env(safe-area-inset-top,0px))}
+  /* Floating frosted capsule (design B). The iPhone home-screen app shows scrolled content in the
+     status-bar strip whatever the header does, so the header floats over the page instead of
+     pretending to close it off. */
+  .top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:12px;right:12px;height:52px;gap:2px;padding:0 6px 0 20px;
+    border:1px solid color-mix(in srgb,var(--line2) 70%,transparent);border-radius:999px;
+    background:color-mix(in srgb,var(--card) 78%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);
+    box-shadow:inset 0 1px 0 rgb(255 255 255/.55),0 12px 30px -14px rgb(60 45 20/.4)}
+  :root[data-theme=dark] .top{box-shadow:inset 0 1px 0 rgb(255 255 255/.06),0 14px 30px -14px rgb(0 0 0/.8)}
+  .top .search,.top .ibtn{width:40px;height:40px;border:0;background:none;color:var(--muted)}
+  .top .search{position:relative;margin-left:6px}
+  .top .search::before{content:"";position:absolute;left:-4px;top:10px;width:1px;height:20px;background:var(--line2)}
+  .main{padding-top:calc(env(safe-area-inset-top,0px) + 70px)}
   .meta{top:84px}
   .shell{grid-template-columns:minmax(0,1fr)}
   .side{display:none}
@@ -397,7 +402,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 42px)}
   .grid2c{grid-template-columns:minmax(0,1fr)}
   .login{grid-template-columns:minmax(0,1fr)}
   .lart{min-height:420px}
-  .pop{right:16px;top:calc(60px + env(safe-area-inset-top,0px))}
+  .pop{right:0;top:calc(100% + 8px)}
 }
 @media(max-width:600px){
   h1{font-size:32px}
