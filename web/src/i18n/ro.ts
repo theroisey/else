@@ -586,4 +586,12 @@ export const ro: Record<Key, string> = {
   "err.email_locked": "Adresa de e-mail se poate schimba doar cât timp utilizatorul este invitat.",
   "user.editEmail": "Schimbă e-mailul",
   "user.emailSaved": "E-mail salvat",
+  "notif.created": "Solicitare nouă",
+  "notif.message": "Mesaj nou",
+  "notif.delivered": "Livrat",
+  "notif.approved": "Aprobat",
+  "notif.revision": "Revizie solicitată",
+  "notif.assigned": "Alocat dvs.",
+  "notif.handover": "Predat",
+  "notif.empty": "Nicio notificare.",
 };

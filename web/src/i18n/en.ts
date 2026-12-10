@@ -587,4 +587,12 @@ export const en: Record<Key, string> = {
   "err.email_locked": "The email can only be changed while the user is invited.",
   "user.editEmail": "Change email",
   "user.emailSaved": "Email saved",
+  "notif.created": "New request",
+  "notif.message": "New message",
+  "notif.delivered": "Delivered",
+  "notif.approved": "Approved",
+  "notif.revision": "Revision requested",
+  "notif.assigned": "Assigned to you",
+  "notif.handover": "Handed over",
+  "notif.empty": "No notifications.",
 };

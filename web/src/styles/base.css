@@ -279,6 +279,9 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 42px)}
 .pop{position:absolute;right:40px;top:60px;width:min(380px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);box-shadow:var(--sh3);z-index:20;animation:pIn .25s var(--ease);transform-origin:top right;overflow:hidden}
 @keyframes pIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 .pop h2{padding:16px 22px;border-bottom:1px solid var(--line)}
+.pop .rows{max-height:min(420px,60vh);overflow:auto}
+.pop button.t{display:block;background:none;border:0;padding:0;color:inherit;font-family:inherit;text-align:left;cursor:pointer}
+.pop li.read .t{font-weight:400;color:var(--ink2)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);display:flex;gap:11px;align-items:center;background:var(--frame);color:var(--on-frame);padding:11px 18px 11px 13px;border:1px solid color-mix(in srgb,var(--frame-accent) 40%,transparent);border-radius:var(--r-sm);font-size:13.5px;z-index:250;box-shadow:var(--sh3);animation:tIn .35s var(--ease)}
 .toast i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--frame-accent);color:var(--frame-accent);font-size:9.5px}
 @keyframes tIn{from{opacity:0;transform:translate(-50%,8px)}}
