@@ -147,7 +147,7 @@ test("today, search, users, view-as and audit", async ({ page, browser }, info) 
   await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Today", exact: true }).filter({ visible: true }).first()).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Good morning, Ebru/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), Ebru/);
   await page.goto(`/clients/${client.id}`);
   await expect(page.locator(".kpi").filter({ hasText: "Open balance" })).toContainText("€1,234.50");
   await page.goto("/settings");

@@ -26,7 +26,7 @@ import { Kpi } from "../../ui/Kpi";
 import { ChargeDialog } from "../charges/ChargeDialog";
 import { ChargesTable } from "../charges/ChargesTable";
 import { PayDialog } from "../charges/PayDialog";
-import { Card, Cav, chargeTitle, dayName, daysBetween, fd, Head, monthName, roleOf, short, todayIso } from "../common";
+import { Card, Cav, chargeTitle, dayName, daysBetween, fd, greeting, Head, monthName, roleOf, short, todayIso } from "../common";
 import { balanceText } from "../partners/PartnerView";
 import { t } from "../../i18n";
 import { NewRequestDialog } from "../requests/NewRequestDialog";
@@ -149,7 +149,7 @@ function AdminToday({ me }: { me: Me }) {
   const todays = tasks.filter((x) => !x.done && x.due_date != null && x.due_date <= today);
   return (
     <>
-      <Head title={t("today.morning", { name: short(me.name) })} sub={dayName(today)}>
+      <Head title={greeting(short(me.name))} sub={dayName(today)}>
         {!readOnly && (
           <>
             <Button onClick={() => setAsking(true)}>
@@ -247,7 +247,7 @@ function PartnerToday({ me }: { me: Me }) {
   const active = (reqs?.rows ?? []).filter((r) => r.status !== "done" && r.status !== "cancelled");
   return (
     <>
-      <Head title={t("today.morning", { name: short(name) })} sub={dayName(todayIso())}>
+      <Head title={greeting(short(name))} sub={dayName(todayIso())}>
         {!readOnly && (
           <Button variant="pri" onClick={() => setAsking(true)}>
             <Icon icon={faPlus} />

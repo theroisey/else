@@ -160,6 +160,12 @@ export const when = (at: string, timeZone?: string) => {
 };
 
 /** Demo `dayName`: "Çarşamba, 9 Aralık 2026". */
+/** Greeting for the local hour: morning 05-11, afternoon 12-17, evening otherwise. */
+export function greeting(name: string, hour = new Date().getHours()) {
+  const key = hour >= 5 && hour < 12 ? "today.morning" : hour >= 12 && hour < 18 ? "today.afternoon" : "today.evening";
+  return t(key, { name });
+}
+
 export function dayName(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
   const day = t("cal.days").split(",")[new Date(y, m - 1, d).getDay()];

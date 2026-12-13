@@ -110,6 +110,8 @@ export const tr = {
   "cal.days": "Pazar,Pazartesi,Salı,Çarşamba,Perşembe,Cuma,Cumartesi",
   "cal.dayLong": "{day}, {d} {month} {y}",
   "today.morning": "Günaydın, {name}",
+  "today.afternoon": "İyi günler, {name}",
+  "today.evening": "İyi akşamlar, {name}",
   "act.auth.login": "Giriş yaptı",
   "act.auth.logout": "Çıkış yaptı",
   "act.charge.cancelled": "Borç iptal edildi",

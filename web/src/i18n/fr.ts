@@ -112,6 +112,8 @@ export const fr: Record<Key, string> = {
   "cal.days": "dimanche,lundi,mardi,mercredi,jeudi,vendredi,samedi",
   "cal.dayLong": "{day} {d} {month} {y}",
   "today.morning": "Bonjour, {name}",
+  "today.afternoon": "Bonjour, {name}",
+  "today.evening": "Bonsoir, {name}",
   "act.auth.login": "S’est connecté",
   "act.auth.logout": "S’est déconnecté",
   "act.charge.cancelled": "Créance annulée",
