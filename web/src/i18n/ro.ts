@@ -112,6 +112,8 @@ export const ro: Record<Key, string> = {
   "cal.days": "duminică,luni,marți,miercuri,joi,vineri,sâmbătă",
   "cal.dayLong": "{day}, {d} {month} {y}",
   "today.morning": "Bună dimineața, {name}",
+  "today.afternoon": "Bună ziua, {name}",
+  "today.evening": "Bună seara, {name}",
   "act.auth.login": "S-a autentificat",
   "act.auth.logout": "S-a deconectat",
   "act.charge.cancelled": "Debit anulat",

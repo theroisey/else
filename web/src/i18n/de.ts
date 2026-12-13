@@ -112,6 +112,8 @@ export const de: Record<Key, string> = {
   "cal.days": "Sonntag,Montag,Dienstag,Mittwoch,Donnerstag,Freitag,Samstag",
   "cal.dayLong": "{day}, {d}. {month} {y}",
   "today.morning": "Guten Morgen, {name}",
+  "today.afternoon": "Guten Tag, {name}",
+  "today.evening": "Guten Abend, {name}",
   "act.auth.login": "Hat sich angemeldet",
   "act.auth.logout": "Hat sich abgemeldet",
   "act.charge.cancelled": "Forderung storniert",

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { contrastFailures } from "./contrast";
+import { todayHeading } from "./greeting";
 import { CODE_FILE, surfAdminEmail, surfClientEmail, surfPartnerEmail } from "./paths.mjs";
 
 const ORIGIN = "http://127.0.0.1:18090";
@@ -88,7 +89,7 @@ test("today, search, users, view-as and audit", async ({ page, browser }, info) 
 
   // 2. Today, the audit log and settings.
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Günaydın, Ebru" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: todayHeading("Ebru") })).toBeVisible();
   await expect(page.locator(".kpi").filter({ hasText: "Müşterilerden alınacak" })).toBeVisible();
   await contrastBothThemes(page, "today admin");
   await page.goto("/audit");
@@ -115,16 +116,16 @@ test("today, search, users, view-as and audit", async ({ page, browser }, info) 
     .getByRole("button", { name: "Gözünden gör" })
     .click();
   await expect(page.locator(".viewas")).toContainText(`${partnerName} olarak görüntülüyorsunuz · salt okunur`);
-  await expect(page.getByRole("heading", { level: 1, name: "Günaydın, Tuna" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: todayHeading("Tuna") })).toBeVisible();
   await expect(page.getByRole("button", { name: "Talep", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Önizlemeden çık" }).click();
   await expect(page.locator(".viewas")).toHaveCount(0);
 
   // 5. The partner and the client user sign in and land on Today.
   for (const [email, heading, what] of [
-    [surfPartnerEmail(project), "Günaydın, Tuna", "today partner"],
-    [surfClientEmail(project), "Hoş geldiniz, Mina", "today client"],
-  ]) {
+    [surfPartnerEmail(project), todayHeading("Tuna"), "today partner"],
+    [surfClientEmail(project), /^Hoş geldiniz, Mina$/, "today client"],
+  ] as const) {
     const ctx = await browser.newContext({ viewport: page.viewportSize() ?? undefined });
     const other = await ctx.newPage();
     await signIn(other, email);
@@ -147,7 +148,7 @@ test("today, search, users, view-as and audit", async ({ page, browser }, info) 
   await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Today", exact: true }).filter({ visible: true }).first()).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Good morning, Ebru/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), Ebru/);
   await page.goto(`/clients/${client.id}`);
   await expect(page.locator(".kpi").filter({ hasText: "Open balance" })).toContainText("€1,234.50");
   await page.goto("/settings");
