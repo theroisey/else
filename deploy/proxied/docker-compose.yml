@@ -12,6 +12,9 @@ services:
     image: ghcr.io/theroisey/else:${ELSE_TAG:?pin ELSE_TAG to a sha- tag}
     container_name: ${CONTAINER_NAME:-else}
     restart: unless-stopped
+    # Hard RAM cap, no extra swap. The app idles around 13 MiB.
+    mem_limit: 64m
+    memswap_limit: 64m
     read_only: true
     tmpfs:
       - /tmp
