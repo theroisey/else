@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { contrastFailures } from "./contrast";
+import { todayHeading } from "./greeting";
 import { CODE_FILE, adminEmail } from "./paths.mjs";
 
 async function noCspViolations(page: Page) {
@@ -67,7 +68,7 @@ test("admin signs in with an email code, sees the shell and switches theme", asy
     await expect(page.locator(".side").getByRole("button", { name: "Bugün" })).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".side .bname")).toHaveText("ELSE");
   }
-  await expect(page.getByRole("heading", { level: 1, name: "Günaydın, Ayşe" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: todayHeading("Ayşe") })).toBeVisible();
   await settle(page);
   for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
